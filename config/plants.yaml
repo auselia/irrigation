@@ -1,0 +1,15 @@
+# Starting settings. The website becomes the place these are changed once it is live;
+# this file seeds the first config version and documents what each field means.
+plants:
+  p1: { treatment: control, target_g: null, trigger_deficit_g: 40, tolerance_g: 5,
+        max_dose_ml: 150, max_daily_ml: 800, pump_ml_per_s: null, schedule: ["06:00", "14:00"], on_deficit: true }
+  p2: { treatment: drought, target_g: null, trigger_deficit_g: 40, tolerance_g: 5,
+        max_dose_ml: 150, max_daily_ml: 400, pump_ml_per_s: null, schedule: ["06:00", "14:00"], on_deficit: true }
+  # target_g: control = container capacity (saturate, drain, weigh). Drought definition: open item 3 in the brief.
+  # pump_ml_per_s: measured in phase 5. Watering stays off while either is null.
+
+timers:
+  em:  { times: ["07:00", "15:00"], duration_s: 60, pump_ml_per_s: null }
+  l40: { times: [], duration_s: 0 }
+
+safety: { settle_s: 60, max_pulse_s: 30, stale_after_s: 180, jug_low_g: 2000 }

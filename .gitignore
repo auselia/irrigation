@@ -1,0 +1,11 @@
+# Research data stays on the lab PC, never in git
+data/*
+!data/.gitkeep
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+node_modules/

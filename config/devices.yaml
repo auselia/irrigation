@@ -1,0 +1,42 @@
+# RS485 bus: one bus, 9600 8N1, every device set to its address alone before joining.
+# Registers marked VERIFY are from listings, not yet checked against a manual or the device.
+bus: { baud: 9600, parity: N, stop_bits: 1 }
+
+devices:
+  scale_p1:  { address: 1,  type: load_cell_round, plant: p1 }
+  scale_p2:  { address: 2,  type: load_cell_round, plant: p2 }
+  scale_jug: { address: 3,  type: load_cell_round, plant: jug, step: 1 }
+  scale_p3:  { address: 4,  type: load_cell_round, plant: p3, step: 5 }
+  scale_p4:  { address: 5,  type: load_cell_round, plant: p4, step: 5 }
+  scale_p5:  { address: 6,  type: load_cell_round, plant: p5, step: 5 }
+  air:       { address: 10, type: xy_md02 }
+  soil_p1:   { address: 21, type: thc_s, plant: p1 }
+  soil_p2:   { address: 22, type: thc_s, plant: p2 }
+  soil_p3:   { address: 23, type: thc_s, plant: p3, step: 5 }
+  soil_p4:   { address: 24, type: thc_s, plant: p4, step: 5 }
+  soil_p5:   { address: 25, type: thc_s, plant: p5, step: 5 }
+
+types:
+  load_cell_round:
+    registers: VERIFY   # no public manual: ask the seller (supply range, register map, raw counts or only tared weight)
+  xy_md02:              # VERIFY
+    temperature_c: { fn: 4, reg: 0x0001, scale: 0.1 }
+    humidity_pct:  { fn: 4, reg: 0x0002, scale: 0.1 }
+    address_reg: 0x0101
+    baud_reg: 0x0102
+  thc_s:                # VERIFY. Ships at 4800 baud, address 1.
+    moisture_pct: { fn: 3, reg: 0x0000, scale: 0.1 }
+    temperature_c: { fn: 3, reg: 0x0001, scale: 0.1, signed: true }
+    ec_us_cm:     { fn: 3, reg: 0x0002, scale: 1 }
+    address_reg: 0x07D0
+    baud_reg: 0x07D1
+
+relays:   # COM = +12 V, NO = pump +, pump - = GND. One pump on at a time (3 A supply).
+  1: p1
+  2: p2
+  3: em
+  4: l40
+  5: p3
+  6: p4
+  7: p5
+  8: spare
