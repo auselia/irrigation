@@ -122,3 +122,15 @@ describe("time and redirects", () => {
     for (const bad of ["@evil.com", "//evil.com", "/\\evil.com", "https://evil.com"]) expect(safeNext(bad)).toBe("/");
   });
 });
+
+import { exportRange } from "./export";
+describe("export range", () => {
+  it("covers whole lab days and caps the length", () => {
+    const r = exportRange("2026-11-01", "2026-11-02")!;
+    expect(r.from.toISOString()).toBe("2026-11-01T03:00:00.000Z");
+    expect(r.to.toISOString()).toBe("2026-11-03T03:00:00.000Z");
+    expect(exportRange("2026-01-01", "2026-11-01")).toBeNull();
+    expect(exportRange("2026-11-02", "2026-11-01")).toBeNull();
+    expect(exportRange("x", "2026-11-01")).toBeNull();
+  });
+});

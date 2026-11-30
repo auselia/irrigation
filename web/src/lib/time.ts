@@ -45,3 +45,8 @@ export function ago(iso: string | null | undefined, now = Date.now()): number | 
   const t = new Date(iso).getTime();
   return Number.isNaN(t) ? null : Math.max(0, Math.round((now - t) / 1000));
 }
+
+// The request's "now". Server pages render once per request, so reading the clock there is fine;
+// this keeps it in one place.
+export const nowMs = () => Date.now();
+export const daysAgo = (n: number) => new Date(nowMs() - n * 86400_000);
