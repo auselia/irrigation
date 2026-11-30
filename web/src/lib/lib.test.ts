@@ -134,3 +134,11 @@ describe("export range", () => {
     expect(exportRange("x", "2026-11-01")).toBeNull();
   });
 });
+
+import { readFileSync } from "node:fs";
+describe("shared column list", () => {
+  it("matches config/columns.json, which the lab PC bridge reads", () => {
+    const shared = JSON.parse(readFileSync(new URL("../../../config/columns.json", import.meta.url), "utf8"));
+    expect(shared.columns).toEqual(COLUMNS);
+  });
+});

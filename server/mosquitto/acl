@@ -1,0 +1,23 @@
+# Who may publish what (docs/CONTRACT.md 1). The controller can't be told to do anything by
+# anyone but the bridge, and the bridge can't fake controller data.
+user controller
+topic write auselia/rig1/status
+topic write auselia/rig1/telemetry
+topic write auselia/rig1/event
+topic write auselia/rig1/config/applied
+topic write auselia/rig1/cmd/result
+topic read auselia/rig1/config/desired
+topic read auselia/rig1/cmd
+
+user bridge
+topic read auselia/rig1/status
+topic read auselia/rig1/telemetry
+topic read auselia/rig1/event
+topic read auselia/rig1/config/applied
+topic read auselia/rig1/cmd/result
+topic write auselia/rig1/config/desired
+topic write auselia/rig1/cmd
+
+# Read-only, for a dashboard or for watching with mosquitto_sub while debugging.
+user viewer
+topic read auselia/rig1/#

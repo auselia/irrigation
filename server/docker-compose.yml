@@ -1,0 +1,28 @@
+# Lab PC stack: the MQTT broker and the bridge. Data lands in ../data (CSV + bridge.sqlite).
+#   cd server && docker compose up -d
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/acl:/mosquitto/config/acl:ro
+      - ./mosquitto/passwd:/mosquitto/config/passwd:ro
+      - mosquitto-data:/mosquitto/data
+
+  bridge:
+    build:
+      context: ..
+      dockerfile: server/bridge/Dockerfile
+    restart: unless-stopped
+    depends_on: [mosquitto]
+    env_file: .env
+    environment:
+      MQTT_HOST: mosquitto
+    volumes:
+      - ../data:/data
+
+volumes:
+  mosquitto-data:

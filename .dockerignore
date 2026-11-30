@@ -1,0 +1,11 @@
+**/node_modules
+**/.venv
+**/__pycache__
+**/.next
+data
+web
+firmware
+.git
+**/.env
+**/.env.*
+server/mosquitto/passwd

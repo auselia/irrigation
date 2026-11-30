@@ -26,7 +26,9 @@ Ground rules
 ## 1. MQTT (controller ↔ bridge)
 
 Broker: Mosquitto on the lab PC, LAN only, username/password, no anonymous access.
-Topic prefix: `auselia/rig1/`. Payloads are JSON. QoS 1 for everything except telemetry (QoS 0).
+Topic prefix: `auselia/rig1/`. Payloads are JSON. QoS 1 for everything, telemetry included: the bridge
+keeps a persistent session (`clean_session=false`, fixed client id), so the broker holds readings
+while the bridge restarts and none are missing from the CSV of record.
 
 | Topic | Direction | Retained | When |
 |---|---|---|---|

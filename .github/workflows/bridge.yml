@@ -1,0 +1,22 @@
+name: Bridge
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  tests:
+    name: Bridge tests and image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r server/bridge/requirements.txt
+      - run: python -m unittest discover -s tests
+        working-directory: server/bridge
+      - run: python -c "import ast; ast.parse(open('tools/fake_controller.py').read())"
+      - run: docker build -f server/bridge/Dockerfile .
