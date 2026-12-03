@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { CartesianGrid, Legend, Line, LineChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 type Wave = { t: number } & Record<string, number>;
@@ -50,20 +49,6 @@ export function SpectrumChart({ data, series }: { data: Spec[]; series: Series[]
           ))}
         </LineChart>
       </ResponsiveContainer>
-    </div>
-  );
-}
-
-export function CopyBox({ text, copyLabel, copiedLabel }: { text: string; copyLabel: string; copiedLabel: string }) {
-  const [done, setDone] = useState(false);
-  return (
-    <div>
-      <textarea readOnly value={text} rows={8}
-        className="w-full rounded-lg border border-border bg-page p-3 font-mono text-xs text-ink" />
-      <button type="button" className="mt-2 rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-accent-ink"
-        onClick={async () => { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 2000); }}>
-        {done ? copiedLabel : copyLabel}
-      </button>
     </div>
   );
 }

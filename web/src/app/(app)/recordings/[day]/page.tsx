@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Badge, Card, PageTitle } from "@/components/ui";
+import { Card, PageTitle } from "@/components/ui";
+import DayRecords, { type DayRow } from "@/components/day-records";
 import { requireMember } from "@/lib/session";
-import { dayLabel, isDay } from "@/lib/recordings";
-import { dayIndex, signedLinks } from "@/lib/recordings-store";
+import { dayLabel, isDay, preview, readRecords } from "@/lib/recordings";
+import { dayBinary, dayIndex, signedLinks } from "@/lib/recordings-store";
 
-// One day's records from events_YYYYMMDD.csv; each row opens its waveform.
+// One day's records from events_YYYYMMDD.csv, each with a small waveform preview from
+// watch_YYYYMMDD.bin; each row opens its record, and rows can be downloaded as a ZIP of CSVs.
 
 export default async function RecordingDayPage({ params, searchParams }: {
   params: Promise<{ day: string }>; searchParams: Promise<{ all?: string }>;
@@ -14,15 +16,22 @@ export default async function RecordingDayPage({ params, searchParams }: {
   const { all } = await searchParams;
   if (!isDay(day)) notFound();
   const { supabase: db, t } = await requireMember();
-  const rows = await dayIndex(db, day);
-  if (!rows) notFound();
-  const shown = (all ? rows : rows.filter((r) => r.type === "event")).slice().reverse();
+  const [index, bin] = await Promise.all([dayIndex(db, day), dayBinary(db, day)]);
+  if (!index) notFound();
+  const shownIndex = (all ? index : index.filter((r) => r.type === "event")).slice().reverse();
+  const recs = bin ? readRecords(bin, new Set(shownIndex.map((r) => r.unix_ms))) : [];
+  const previews = new Map(recs.map((r) => [r.unix_ms, preview(r)]));
+  const rows: DayRow[] = shownIndex.map((r) => ({
+    unix_ms: r.unix_ms, time: r.time, type: r.type, seq: r.seq, peak1: r.peak1_mV, peak2: r.peak2_mV,
+    wake: !!(r.wake1 || r.wake2), big: !!(r.big1 || r.big2), preview: previews.get(r.unix_ms) ?? [],
+  }));
   const links = await signedLinks(db, [`watch_${day}.bin`, `events_${day}.csv`]);
+  const nEvents = index.filter((r) => r.type === "event").length;
 
   return (
     <>
       <p className="mb-2 text-sm"><Link href="/recordings" className="underline">← {t.recordingsTitle}</Link></p>
-      <PageTitle sub={`${rows.filter((r) => r.type === "event").length} ${t.recEvents.toLowerCase()} · ${rows.filter((r) => r.type === "baseline").length} ${t.recBaselines.toLowerCase()}`}>
+      <PageTitle sub={`${nEvents} ${t.recEvents.toLowerCase()} · ${index.length - nEvents} ${t.recBaselines.toLowerCase()}`}>
         {dayLabel(day)}
       </PageTitle>
       <div className="mb-4 flex flex-wrap gap-x-4 gap-y-2 text-sm">
@@ -33,37 +42,11 @@ export default async function RecordingDayPage({ params, searchParams }: {
         {[...links].map(([name, url]) => <a key={name} href={url} className="font-mono underline">{name}</a>)}
       </div>
       <Card>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="text-left text-ink2">
-              <tr className="border-b border-border">
-                <th className="py-2 pr-4 font-medium">{t.recTime}</th>
-                <th className="py-2 pr-4 font-medium">{t.recType}</th>
-                <th className="py-2 pr-4 text-right font-medium">ch1 dry</th>
-                <th className="py-2 pr-4 text-right font-medium">ch2 control</th>
-                <th className="py-2 font-medium">{t.recFlags}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((r) => (
-                <tr key={r.unix_ms} className="border-b border-border last:border-0">
-                  <td className="py-2 pr-4">
-                    <Link href={`/recordings/${day}/${r.unix_ms}`} className="font-mono underline">{r.time}</Link>
-                  </td>
-                  <td className="py-2 pr-4 text-ink2">{r.type === "event" ? t.recTypeEvent : t.recTypeBaseline} #{r.seq}</td>
-                  <td className="py-2 pr-4 text-right">{r.peak1_mV.toFixed(0)} mV</td>
-                  <td className="py-2 pr-4 text-right">{r.peak2_mV.toFixed(0)} mV</td>
-                  <td className="py-2">
-                    <span className="flex gap-1">
-                      {(r.wake1 || r.wake2) ? <Badge tone="warn">WAKE</Badge> : null}
-                      {(r.big1 || r.big2) ? <Badge tone="down">BIG</Badge> : null}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DayRecords day={day} rows={rows} binUrl={links.get(`watch_${day}.bin`) ?? null} labels={{
+          time: t.recTime, type: t.recType, preview: t.recPreview, flags: t.recFlags, event: t.recTypeEvent,
+          baseline: t.recTypeBaseline, selectAll: t.recSelectAll, downloadSelected: t.recDownloadSelected,
+          downloadAllDay: t.recDownloadAllDay, preparing: t.recPreparing, failed: t.recZipFailed,
+        }} />
       </Card>
     </>
   );

@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, PageTitle, Stat } from "@/components/ui";
-import { CopyBox, SpectrumChart, WaveChart } from "@/components/record-charts";
+import { SpectrumChart, WaveChart } from "@/components/record-charts";
 import { requireMember } from "@/lib/session";
 import { fmtDateTime } from "@/lib/time";
-import { CH_NAMES, aiBriefing, centered, dayLabel, findRecord, isDay, spectrum, summary } from "@/lib/recordings";
+import { CH_NAMES, centered, dayLabel, findRecord, isDay, spectrum, summary } from "@/lib/recordings";
 import { dayBinary, dayIndex } from "@/lib/recordings-store";
 
 // One record: both channels' waveforms, their spectra after the trigger, the numbers watchlib.py
-// computes, a CSV download and a ready-made briefing for an AI chat.
+// computes, and a CSV download.
 
 const COLORS = ["var(--chart-1)", "var(--chart-2)"];
 
@@ -49,6 +49,7 @@ export default async function RecordPage({ params }: { params: Promise<{ day: st
       <div className="mb-4 flex gap-4 text-sm">
         {prev ? <Link href={`/recordings/${day}/${prev.unix_ms}`} className="underline">← {t.recPrev}</Link> : <span className="text-ink2">← {t.recPrev}</span>}
         {next ? <Link href={`/recordings/${day}/${next.unix_ms}`} className="underline">{t.recNext} →</Link> : <span className="text-ink2">{t.recNext} →</span>}
+        <a href={`/recordings/${day}/${ms}/csv`} className="ml-auto rounded-lg bg-accent px-3 py-1 font-semibold text-accent-ink">{t.recDownloadCsv}</a>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -69,11 +70,6 @@ export default async function RecordPage({ params }: { params: Promise<{ day: st
       <Card title={t.recWaveform} className="mt-4"><WaveChart data={wave} series={series} /></Card>
       <Card title={t.recSpectrum} className="mt-4"><SpectrumChart data={spec} series={series} /></Card>
 
-      <Card title={t.recAskAi} className="mt-4">
-        <p className="mb-3 text-sm text-ink2">{t.recAskAiHelp}</p>
-        <a href={`/recordings/${day}/${ms}/csv`} className="mb-3 inline-block text-sm underline">{t.recDownloadCsv}</a>
-        <CopyBox text={aiBriefing(r, day, sums)} copyLabel={t.recCopy} copiedLabel={t.recCopied} />
-      </Card>
     </>
   );
 }

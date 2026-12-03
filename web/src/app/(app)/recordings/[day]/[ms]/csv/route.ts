@@ -1,5 +1,5 @@
 import { getSession } from "@/lib/session";
-import { findRecord, isDay, recordCsv } from "@/lib/recordings";
+import { csvName, findRecord, isDay, recordCsv } from "@/lib/recordings";
 import { dayBinary } from "@/lib/recordings-store";
 
 // One record as CSV, for spreadsheets and AI chats. Storage RLS still decides access.
@@ -14,7 +14,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ day: st
   return new Response(recordCsv(r), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="auselia_${day}_${r.type}_${r.counter}.csv"`,
+      "Content-Disposition": `attachment; filename="${csvName(day, r)}"`,
       "Cache-Control": "private, no-store",
     },
   });

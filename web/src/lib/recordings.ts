@@ -40,9 +40,11 @@ export function parseIndex(text: string): IndexRow[] {
   });
 }
 
-// Finds one record by its timestamp without decoding the others.
-export function findRecord(buf: ArrayBuffer, unixMs: number): Rec | null {
+// Decodes the records of a day's file; `only` limits decoding to those timestamps (the others are
+// skipped by their header alone).
+export function readRecords(buf: ArrayBuffer, only?: Set<number>): Rec[] {
   const dv = new DataView(buf);
+  const out: Rec[] = [];
   let i = 0;
   while (i + 32 <= buf.byteLength) {
     if (dv.getUint32(i, false) !== 0x41555345) throw new Error(`bad record at byte ${i}`); // "AUSE"
@@ -52,7 +54,7 @@ export function findRecord(buf: ArrayBuffer, unixMs: number): Rec | null {
     const npre = dv.getUint16(i + 16, true), n = dv.getUint16(i + 18, true), cnt = dv.getUint32(i + 20, true);
     const start = i + 32;
     i = start + 2 * n * nch;
-    if (ms !== unixMs) continue;
+    if (only && !only.has(ms)) continue;
     const channels: Channel[] = [];
     for (let c = 0; c < nch; c++) {
       const mv = new Float64Array(n), wake = new Uint8Array(n), big = new Uint8Array(n);
@@ -64,10 +66,12 @@ export function findRecord(buf: ArrayBuffer, unixMs: number): Rec | null {
       }
       channels.push({ channel: c + 1, mv, wake, big });
     }
-    return { type: typ ? "baseline" : "event", threshold_bit: kbit, unix_ms: ms, n_pre: npre, counter: cnt, channels };
+    out.push({ type: typ ? "baseline" : "event", threshold_bit: kbit, unix_ms: ms, n_pre: npre, counter: cnt, channels });
   }
-  return null;
+  return out;
 }
+
+export const findRecord = (buf: ArrayBuffer, unixMs: number): Rec | null => readRecords(buf, new Set([unixMs]))[0] ?? null;
 
 const mean = (a: ArrayLike<number>, from: number, to: number) => {
   let s = 0;
@@ -156,25 +160,21 @@ export function recordCsv(r: Rec): string {
   return rows.join("\n") + "\n";
 }
 
-// Plain-text briefing to paste into an AI chat together with the CSV.
-export function aiBriefing(r: Rec, day: string, sums: Summary[]): string {
-  const when = new Date(r.unix_ms).toISOString();
-  return [
-    `I'm sharing one record from the Auselia watch logger (Nexys 4 FPGA board with a two-channel ADC).`,
-    ``,
-    `Record: ${r.type} #${r.counter}, ${when} (UTC), file watch_${day}.bin, trigger threshold ${1 << r.threshold_bit} codes (${((1 << r.threshold_bit) * LSB_MV).toFixed(0)} mV).`,
-    `Channels: ch1 = "dry" sensor, ch2 = "control" sensor.`,
-    `Sampling: ${(FS / 1e6).toFixed(4)} MS/s (one sample every ${(1e6 / FS).toFixed(2)} us), ${r.channels[0]?.mv.length ?? 0} samples per channel, ${r.n_pre} of them before the trigger. ${LSB_MV} mV per ADC code, 14-bit signed; values beyond about ±1600 mV are clipped.`,
-    `Flags: wake = the WAKE_N comparator output was active; big = the BIG_N output was active.`,
-    ``,
-    `Summary computed per channel (mean of the pre-trigger samples removed):`,
-    ...r.channels.map((c, i) => {
-      const s = sums[i];
-      return `- ${CH_NAMES[c.channel] ?? `ch${c.channel}`}: peak ${s.peak_mv.toFixed(1)} mV, pre-trigger noise ${s.noise_mv.toFixed(2)} mV rms, duration above 5x noise ${s.dur_us.toFixed(0)} us, strongest frequency after the trigger ${s.f_peak_khz.toFixed(0)} kHz, ${s.clipped} clipped samples${s.wake ? ", WAKE_N fired" : ""}${s.big ? ", BIG_N fired" : ""}.`;
-    }),
-    ``,
-    `The attached CSV has columns t_us (microseconds from the trigger), then for each channel its raw value in mV and the wake/big flags.`,
-    ``,
-    `My question:`,
-  ].join("\n");
+// A small preview: per channel, `points` buckets over -200..1500 us from the trigger (the window
+// the event page opens on), each the sample with the largest magnitude in its bucket.
+export function preview(r: Rec, points = 60): number[][] {
+  const from = Math.max(0, r.n_pre - Math.round(200e-6 * FS));
+  const to = Math.min(r.channels[0]?.mv.length ?? 0, r.n_pre + Math.round(1500e-6 * FS));
+  return r.channels.map((c) => {
+    const x = centered(r, c);
+    const step = (to - from) / points;
+    return Array.from({ length: points }, (_, b) => {
+      let best = 0;
+      for (let k = Math.floor(from + b * step); k < Math.floor(from + (b + 1) * step); k++) if (Math.abs(x[k]) > Math.abs(best)) best = x[k];
+      return Number(best.toFixed(1));
+    });
+  });
 }
+
+export const csvName = (day: string, r: Pick<Rec, "type" | "counter" | "unix_ms">) =>
+  `auselia_${day}_${r.type}_${r.counter}_${new Date(r.unix_ms).toISOString().slice(11, 19).replace(/:/g, "")}Z.csv`;
