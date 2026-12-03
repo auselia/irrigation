@@ -67,8 +67,8 @@ export default async function RecordPage({ params }: { params: Promise<{ day: st
         ))}
       </div>
 
-      <Card title={t.recWaveform} className="mt-4"><WaveChart data={wave} series={series} /></Card>
-      <Card title={t.recSpectrum} className="mt-4"><SpectrumChart data={spec} series={series} /></Card>
+      <Card title={t.recWaveform} className="mt-4"><WaveChart data={wave} series={series} resetLabel={t.recResetZoom} hint={t.recZoomHint} /></Card>
+      <Card title={t.recSpectrum} className="mt-4"><SpectrumChart data={spec} series={series} resetLabel={t.recResetZoom} hint={t.recZoomHint} /></Card>
 
     </>
   );
