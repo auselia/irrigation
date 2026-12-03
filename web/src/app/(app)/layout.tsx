@@ -1,20 +1,14 @@
 import Link from "next/link";
 import Wordmark from "@/components/wordmark";
 import Nav from "@/components/nav";
-import AutoRefresh from "@/components/auto-refresh";
 import { setLang, signOut } from "@/app/actions";
 import { requireMember } from "@/lib/session";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
-  const { t, role, lang, user } = await requireMember();
-  const items = [
-    { href: "/", label: t.navOverview },
-    { href: "/settings", label: t.navSettings },
-    { href: "/system", label: t.navSystem },
-    { href: "/export", label: t.navExport },
-    { href: "/recordings", label: t.navRecordings },
-    ...(role === "admin" ? [{ href: "/people", label: t.navPeople }] : []),
-  ];
+  const { t, lang, user } = await requireMember();
+  // For now the site only offers the lab recordings; the irrigation pages still exist at their
+  // URLs but are hidden from the menu until the rig is running.
+  const items = [{ href: "/recordings", label: t.navRecordings }];
   return (
     <>
       <header className="border-b border-border bg-bg">
@@ -34,7 +28,6 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </div>
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
-      <AutoRefresh />
     </>
   );
 }

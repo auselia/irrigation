@@ -9,11 +9,13 @@ const supabaseHosts = supabaseUrl ? [supabaseUrl, supabaseUrl.replace(/^http/, "
 // form targets, network access only to ourselves and Supabase.
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
-  "style-src 'self' 'unsafe-inline'",
+  // accounts.google.com/gsi: Google's own sign-in button (script, its iframe, styles, FedCM calls).
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://accounts.google.com/gsi/client`,
+  "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
+  "frame-src https://accounts.google.com/gsi/",
   "img-src 'self' data: blob: https://lh3.googleusercontent.com",
   "font-src 'self' data:",
-  `connect-src 'self' ${supabaseHosts.join(" ")}`.trim(),
+  `connect-src 'self' ${supabaseHosts.join(" ")} https://accounts.google.com/gsi/`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
   // The Google sign-in starts as a form post to our own action, which redirects to Supabase.
@@ -34,6 +36,10 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Recordings-only for now: the irrigation overview is hidden until the rig runs (see (app)/layout.tsx).
+  async redirects() {
+    return [{ source: "/", destination: "/recordings", permanent: false }];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
