@@ -167,6 +167,15 @@ const es = {
   exportEvents: "Descargar eventos (CSV)",
   exportMax: "Máximo 92 días por descarga.",
 
+  navRecordings: "Grabaciones",
+  recordingsTitle: "Grabaciones",
+  recordingsIntro: "Carpeta watch del PC Auselia (logger Nexys 4) · {n} archivos · {size} · los enlaces duran 1 hora",
+  recordingsError: "No se pudo leer la lista de archivos.",
+  recordingsEmpty: "Aún no hay archivos.",
+  recordingsFile: "Archivo",
+  recordingsUpdated: "Actualizado",
+  recordingsSize: "Tamaño",
+
   peopleTitle: "Personas con acceso",
   peopleIntro: "Solo estas cuentas pueden entrar. Operador: cambia ajustes y riega. Lector: solo mira.",
   email: "Correo",
@@ -349,6 +358,15 @@ const en: Strings = {
   exportSamples: "Download measurements (CSV)",
   exportEvents: "Download events (CSV)",
   exportMax: "At most 92 days per download.",
+
+  navRecordings: "Recordings",
+  recordingsTitle: "Recordings",
+  recordingsIntro: "Watch folder of the Auselia PC (Nexys 4 logger) · {n} files · {size} · links last 1 hour",
+  recordingsError: "Could not list the files.",
+  recordingsEmpty: "No files yet.",
+  recordingsFile: "File",
+  recordingsUpdated: "Updated",
+  recordingsSize: "Size",
 
   peopleTitle: "People with access",
   peopleIntro: "Only these accounts can sign in. Operator: changes settings and waters. Viewer: looks only.",
