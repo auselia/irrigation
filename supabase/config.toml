@@ -421,3 +421,10 @@ enabled = true
 verify_jwt = false
 import_map = "./functions/bridge-sync/deno.json"
 entrypoint = "./functions/bridge-sync/index.ts"
+
+[functions.recordings-upload]
+enabled = true
+# The Auselia watch PC authenticates with its own token (x-upload-token), not a user JWT.
+verify_jwt = false
+import_map = "./functions/recordings-upload/deno.json"
+entrypoint = "./functions/recordings-upload/index.ts"

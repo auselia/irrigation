@@ -12,6 +12,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     { href: "/settings", label: t.navSettings },
     { href: "/system", label: t.navSystem },
     { href: "/export", label: t.navExport },
+    { href: "/recordings", label: t.navRecordings },
     ...(role === "admin" ? [{ href: "/people", label: t.navPeople }] : []),
   ];
   return (
