@@ -345,6 +345,18 @@ static void console() {
   static std::string line;
   while (Serial.available()) {
     char ch = (char)Serial.read();
+    // Single keys, no Enter (like Matthias's relay test): 1-8 runs that pump 3 s, 0 stops.
+    if (line.empty() && ch >= '0' && ch <= '8') {
+      if (ch == '0') {
+        stopPumpTest("0 pressed");
+      } else {
+        char cmd[12];
+        snprintf(cmd, sizeof cmd, "pump %c", ch);
+        line = cmd;
+        ch = '\n';
+      }
+      if (ch != '\n') continue;
+    }
     if (ch != '\n' && ch != '\r') {
       if (line.size() < 80) line += ch;
       continue;
@@ -423,7 +435,7 @@ static void console() {
         prefs.putBytes(key, pair, sizeof pair);
       }
     } else {
-      Serial.println("commands: raw | watch | pump <ch> [s] | nettest | cal <id> zero | cal <id> span <grams> | cal <id> clear");
+      Serial.println("commands: 1-8 run that pump 3 s, 0 stops | raw | watch | pump <ch> [s] | nettest | cal <id> zero | cal <id> span <grams> | cal <id> clear");
     }
     line.clear();
   }
