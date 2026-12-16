@@ -317,6 +317,17 @@ static void sensorTask(void*) {
 
 static bool watching = false;
 
+// Bench test: switch one relay on for a few seconds to see which pump it drives. Bypasses the
+// watering logic's lockouts on purpose (e.g. a broken jug scale), but never runs during a
+// watering, never longer than 10 s, and Enter stops it.
+static int test_channel = 0;
+static uint64_t test_until = 0;
+static void stopPumpTest(const char* why) {
+  if (!test_channel) return;
+  Serial.printf("pump test CH%d off (%s)\n", test_channel, why);
+  test_channel = 0;
+}
+
 // One line per scale: filtered and latest raw millivolts, grams, stable or not.
 static void printScales() {
   std::lock_guard<std::mutex> lock(sens_mu);
@@ -343,6 +354,25 @@ static void console() {
         watching = false;
         Serial.println("stopped");
       }
+      stopPumpTest("Enter");
+      continue;
+    }
+    int pch = 0;
+    float secs = 3;
+    if (sscanf(line.c_str(), "pump %d %f", &pch, &secs) >= 1) {
+      if (pch < 1 || pch > 8 || secs <= 0 || secs > 10) {
+        Serial.println("usage: pump <channel 1-8> [seconds, up to 10, default 3]");
+      } else if (ctl.busy() || ctl.relay() != 0) {
+        Serial.println("refused: a watering is running");
+      } else if (!relays::ok()) {
+        Serial.println("refused: relay driver not answering");
+      } else {
+        test_channel = pch;
+        test_until = nowMs() + (uint64_t)(secs * 1000);
+        Serial.printf("pump test CH%d on for %.1f s (Enter stops)\n", pch, secs);
+        publishEvent("pump_test", "", "{\"channel\":" + std::to_string(pch) + ",\"seconds\":" + std::to_string(secs) + "}");
+      }
+      line.clear();
       continue;
     }
     char target[8] = {}, what[8] = {};
@@ -393,7 +423,7 @@ static void console() {
         prefs.putBytes(key, pair, sizeof pair);
       }
     } else {
-      Serial.println("commands: raw | watch | nettest | cal <id> zero | cal <id> span <grams> | cal <id> clear");
+      Serial.println("commands: raw | watch | pump <ch> [s] | nettest | cal <id> zero | cal <id> span <grams> | cal <id> clear");
     }
     line.clear();
   }
@@ -491,13 +521,17 @@ void loop() {
 
   // Relays: apply the one channel the controller wants; check the expander every second.
   static uint64_t last_verify = 0;
-  bool hw_ok = relays::set(ctl.relay());
+  if (test_channel && (now >= test_until || ctl.relay() != 0)) stopPumpTest(now >= test_until ? "time" : "watering started");
+  bool hw_ok = relays::set(test_channel ? test_channel : ctl.relay());
   if (now - last_verify >= 1000) {
     last_verify = now;
     hw_ok = relays::verify() && hw_ok;
   }
   ctl.hardwareFault(!hw_ok, now);
-  if (!hw_ok) relays::set(0);
+  if (!hw_ok) {
+    stopPumpTest("relay fault");
+    relays::set(0);
+  }
 
   bool save = false;
   for (auto& e : ctl.takeEvents()) {
