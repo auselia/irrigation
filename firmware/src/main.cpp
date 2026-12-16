@@ -315,6 +315,21 @@ static void sensorTask(void*) {
 
 // ---------------- serial console (bench calibration) ----------------
 
+static bool watching = false;
+
+// One line per scale: filtered and latest raw millivolts, grams, stable or not.
+static void printScales() {
+  std::lock_guard<std::mutex> lock(sens_mu);
+  for (int i = 0; i < kNumScales; i++) {
+    float zero, gpm;
+    calFor(i, zero, gpm);
+    float raw = scales[i].filter.raw();
+    Serial.printf("%s: %.2f mV (now %.1f) -> %.1f g %s | zero %.2f, %.4f g/mV\n", kScales[i].target, raw,
+                  scales[i].last_mv, rig::toGrams(raw, zero, gpm), scales[i].filter.stable(gpm) ? "stable" : "unstable",
+                  zero, gpm);
+  }
+}
+
 static void console() {
   static std::string line;
   while (Serial.available()) {
@@ -323,23 +338,24 @@ static void console() {
       if (line.size() < 80) line += ch;
       continue;
     }
-    if (line.empty()) continue;
+    if (line.empty()) {
+      if (watching) {
+        watching = false;
+        Serial.println("stopped");
+      }
+      continue;
+    }
     char target[8] = {}, what[8] = {};
     float grams = 0;
     int n = sscanf(line.c_str(), "cal %7s %7s %f", target, what, &grams);
     if (line == "raw" || line == "status") {
-      std::lock_guard<std::mutex> lock(sens_mu);
-      for (int i = 0; i < kNumScales; i++) {
-        float zero, gpm;
-        calFor(i, zero, gpm);
-        float raw = scales[i].filter.raw();
-        Serial.printf("%s: %.2f mV (now %.1f) -> %.1f g %s | zero %.2f, %.4f g/mV\n", kScales[i].target, raw,
-                      scales[i].last_mv, rig::toGrams(raw, zero, gpm), scales[i].filter.stable(gpm) ? "stable" : "unstable",
-                      zero, gpm);
-      }
+      printScales();
       Serial.printf("eth %d mqtt %d ip %s ntp %d relays 0x%02x ok %d settings v%d\n", net::ethUp(), net::mqttUp(),
                     net::ip().c_str(), net::ntpSyncedRecently(), relays::state(), relays::ok(), (int)applied_version);
       Serial.printf("wifi %d ip %s rssi %d dBm\n", net::wifiUp(), net::wifiIp().c_str(), net::wifiRssi());
+    } else if (line == "watch") {
+      watching = !watching;
+      Serial.println(watching ? "watching the scales every second; press Enter to stop" : "stopped");
     } else if (line == "nettest") {
       Serial.printf("internet check over Wi-Fi: %d (204 = OK, 200/30x = captive portal, <0 = no connection)\n",
                     net::internetCheck());
@@ -377,7 +393,7 @@ static void console() {
         prefs.putBytes(key, pair, sizeof pair);
       }
     } else {
-      Serial.println("commands: raw | nettest | cal <id> zero | cal <id> span <grams> | cal <id> clear");
+      Serial.println("commands: raw | watch | nettest | cal <id> zero | cal <id> span <grams> | cal <id> clear");
     }
     line.clear();
   }
@@ -524,5 +540,11 @@ void loop() {
   }
 
   console();
+  static uint64_t last_watch = 0;
+  if (watching && now - last_watch >= 1000) {
+    last_watch = now;
+    Serial.printf("--- %s\n", isoUtc(time(nullptr)).c_str() + 11);
+    printScales();
+  }
   delay(100);
 }
