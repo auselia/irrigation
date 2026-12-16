@@ -126,6 +126,14 @@ try {
     const msg = await as(operator.id, () => fails("select save_config($1)", [bad]));
     eq(msg.includes("max dose") && msg.includes("bad time"), true, msg);
   });
+  await test("fixed watering time is limited to 0-600 s", async () => {
+    const ok = structuredClone(validConfig);
+    ok.plants.p1.timer_s = 60;
+    await as(operator.id, () => client.query("select save_config($1)", [ok]));
+    ok.plants.p1.timer_s = 900;
+    const msg = await as(operator.id, () => fails("select save_config($1)", [ok]));
+    eq(msg.includes("fixed watering"), true, msg);
+  });
   await test("viewer and stranger cannot save settings", async () => {
     eq((await as(viewer.id, () => fails("select save_config($1)", [validConfig]))).includes("not_allowed"), true);
     eq((await as(stranger.id, () => fails("select save_config($1)", [validConfig]))).includes("not_allowed"), true);

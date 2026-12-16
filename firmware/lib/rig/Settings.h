@@ -51,9 +51,13 @@ struct PlantSettings {
   uint16_t schedule[kMaxTimes] = {};  // minutes after local midnight
   int n_schedule = 0;
   bool on_deficit = true;
+  // Fixed-time mode: while target_g is not set, each scheduled time runs the pump this many
+  // seconds (0 = off). Lets a plant be watered by time before its target is measured.
+  float timer_s = 0;
   ScaleCal scale;  // optional override of the compiled-in calibration
 
   bool canWater() const { return present && enabled && !std::isnan(target_g) && !std::isnan(pump_ml_per_s); }
+  bool timed() const { return present && enabled && std::isnan(target_g) && timer_s > 0; }
 };
 
 struct TimerSettings {

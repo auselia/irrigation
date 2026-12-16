@@ -10,7 +10,7 @@ import { fill, tr } from "@/lib/i18n";
 import { fmtDateTime, labDay, labMidnight } from "@/lib/time";
 import { WEIGHED, type PlantId } from "@/lib/columns";
 
-const STATE_TONE = { ok: "ok", alarm: "down", off: "idle", setup: "warn", nodata: "warn" } as const;
+const STATE_TONE = { ok: "ok", alarm: "down", off: "idle", setup: "warn", nodata: "warn", timer: "ok" } as const;
 const CMD_TONE = { pending: "warn", sent: "warn", done: "ok", failed: "down", expired: "idle" } as const;
 const DAY = 86400_000;
 

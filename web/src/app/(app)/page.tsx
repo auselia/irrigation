@@ -9,7 +9,7 @@ import { agoText, tr } from "@/lib/i18n";
 import { ago, labDay, labMidnight } from "@/lib/time";
 import type { PlantId } from "@/lib/columns";
 
-const STATE_TONE = { ok: "ok", alarm: "down", off: "idle", setup: "warn", nodata: "warn" } as const;
+const STATE_TONE = { ok: "ok", alarm: "down", off: "idle", setup: "warn", nodata: "warn", timer: "ok" } as const;
 
 function HealthItem({ label, health, text }: { label: string; health: "ok" | "down"; text: string }) {
   return (

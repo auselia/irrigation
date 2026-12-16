@@ -112,6 +112,7 @@ export default async function SettingsPage() {
                 <Field name={`${id}.max_dose_ml`} label={t.f_max_dose_ml} value={p.max_dose_ml} range={LIMITS.max_dose_ml} />
                 <Field name={`${id}.max_daily_ml`} label={t.f_max_daily_ml} value={p.max_daily_ml} range={LIMITS.max_daily_ml} />
                 <div className="col-span-2"><TimesField name={`${id}.schedule`} label={t.f_schedule} value={p.schedule} help={t.f_times_help} /></div>
+                <Field name={`${id}.timer_s`} label={t.f_timer_s} help={t.f_timer_s_help} value={p.timer_s} range={LIMITS.timer_s} step="1" optional />
                 <div className="col-span-2"><Check name={`${id}.on_deficit`} label={t.f_on_deficit} checked={p.on_deficit} /></div>
               </div>
             </Card>

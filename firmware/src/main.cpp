@@ -27,6 +27,9 @@
 #include "site_config.h"
 
 static const char* kFirmware = "0.1.0";
+#ifndef JUG_LEVEL_CHECK
+#define JUG_LEVEL_CHECK 1
+#endif
 #ifndef SCALE_SAMPLES
 #define SCALE_SAMPLES 1024
 #endif
@@ -526,7 +529,7 @@ void loop() {
       r.at_ms = scales[i].filter.at_ms();
       int p = rig::plantIndex(kScales[i].target);
       if (p >= 0) plants[p] = r;
-      else if (strcmp(kScales[i].target, "jug") == 0) jug = r;
+      else if (strcmp(kScales[i].target, "jug") == 0 && JUG_LEVEL_CHECK) jug = r;
     }
   }
 

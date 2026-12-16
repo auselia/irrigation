@@ -157,7 +157,12 @@ Scale calibration, in order of precedence: `plants.*.scale` here if present, the
 on the controller's serial console (`cal p1 zero`, `cal p1 span 5000`), then the firmware's site
 config.
 
-A plant whose `target_g` or `pump_ml_per_s` is `null` is never watered (not measured yet), and
+`plants.*.timer_s` (0-600, optional): while a plant's `target_g` is `null`, each of its
+`schedule` times runs its pump for this many seconds (fixed-time mode, like a timer group). Its
+`watering_start`/`watering_end` carry `"mode": "timer"`. A stale scale doesn't block it; a low jug,
+a relay fault or `pump_overrun` does.
+
+Otherwise, a plant whose `target_g` or `pump_ml_per_s` is `null` is never watered (not measured yet), and
 neither is one with `"enabled": false`.
 
 It then publishes `config/applied` (`{ "version": 13, "ok": true }` or

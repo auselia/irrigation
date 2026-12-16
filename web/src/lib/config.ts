@@ -14,6 +14,7 @@ export type PlantSettings = {
   pump_ml_per_s: number | null;
   schedule: string[];
   on_deficit: boolean;
+  timer_s?: number | null;  // fixed-time watering while target_g is not set
   scale?: { zero_raw: number; g_per_count: number };
 };
 export type TimerSettings = { enabled: boolean; times: string[]; duration_s: number; pump_ml_per_s?: number | null };
@@ -32,6 +33,7 @@ export const LIMITS = {
   max_daily_ml: [0, 2000] as Range,
   pump_ml_per_s: [0.01, 50] as Range,
   duration_s: [0, 600] as Range,
+  timer_s: [0, 600] as Range,
   settle_s: [10, 600] as Range,
   max_pulse_s: [1, 60] as Range,
   stale_after_s: [60, 3600] as Range,
@@ -104,6 +106,7 @@ export function settingsFromForm(form: FormData, previous: Settings): { settings
     set(p, "max_daily_ml", num(`${id}.max_daily_ml`, LIMITS.max_daily_ml));
     set(p, "pump_ml_per_s", num(`${id}.pump_ml_per_s`, LIMITS.pump_ml_per_s, true));
     set(p, "schedule", times(`${id}.schedule`));
+    set(p, "timer_s", num(`${id}.timer_s`, LIMITS.timer_s, true));
   }
   for (const [id, t] of Object.entries(s.timers) as [TimerId, TimerSettings][]) {
     if (form.has(`${id}.present`)) t.enabled = form.get(`${id}.enabled`) === "on";
