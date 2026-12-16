@@ -1,3 +1,4 @@
+import AutoRefresh from "@/components/auto-refresh";
 import { notFound } from "next/navigation";
 import { Badge, Card, PageTitle, Stat, fmt } from "@/components/ui";
 import TimeChart from "@/components/time-chart";
@@ -61,6 +62,7 @@ export default async function PlantPage({ params }: PageProps<"/plants/[id]">) {
 
   return (
     <>
+      <AutoRefresh />
       <PageTitle>
         <span className="mr-3">{id.toUpperCase()} · {p.treatment === "control" ? t.control : t.drought}</span>
         <Badge tone={STATE_TONE[state]}>{tr(t, `state_${state}`, state)}</Badge>

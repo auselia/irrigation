@@ -5,10 +5,15 @@ import { setLang, signOut } from "@/app/actions";
 import { requireMember } from "@/lib/session";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
-  const { t, lang, user } = await requireMember();
-  // For now the site only offers the lab recordings; the irrigation pages still exist at their
-  // URLs but are hidden from the menu until the rig is running.
-  const items = [{ href: "/recordings", label: t.navRecordings }];
+  const { t, role, lang, user } = await requireMember();
+  const items = [
+    { href: "/", label: t.navOverview },
+    { href: "/settings", label: t.navSettings },
+    { href: "/system", label: t.navSystem },
+    { href: "/export", label: t.navExport },
+    { href: "/recordings", label: t.navRecordings },
+    ...(role === "admin" ? [{ href: "/people", label: t.navPeople }] : []),
+  ];
   return (
     <>
       <header className="border-b border-border bg-bg">

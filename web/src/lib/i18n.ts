@@ -3,7 +3,7 @@ export type Lang = "es" | "en";
 
 const es = {
   appName: "Riego Auselia",
-  navOverview: "Resumen",
+  navOverview: "Riego",
   navSettings: "Ajustes",
   navSystem: "Sistema",
   navExport: "Exportar",
@@ -67,8 +67,8 @@ const es = {
   state_nodata: "Sin datos",
   setupHelp: "No riega hasta que tenga peso objetivo y caudal de bomba en Ajustes.",
   timerOff: "Apagado",
-  timer_em: "Emerald (manifold)",
-  timer_l40: "Macetas de 40 L",
+  timer_em: "Plantas chicas (10 × 12 L)",
+  timer_l40: "Plantas grandes (5 × 40 L)",
   open: "Ver",
 
   weightChart: "Peso, últimos 7 días",
@@ -91,6 +91,10 @@ const es = {
   stop_no_gain: "Sin aumento de peso",
   stop_stale_data: "Datos atrasados",
   stop_fault: "Falla",
+  stop_dose_done: "Dosis completa",
+  stop_aborted: "Interrumpido (ajustes nuevos)",
+  stop_done: "Terminado",
+  alarm_relay_fault: "El controlador de relés no responde: bombas bloqueadas",
   waterNow: "Regar ahora",
   waterNowHelp: "Una dosis. El controlador igual aplica sus topes y bloqueos, y no la ejecuta si pasan más de 2 minutos.",
   waterNowConfirm: "¿Regar {plant} con {ml} ml ahora?",
@@ -228,7 +232,7 @@ export type Strings = typeof es;
 
 const en: Strings = {
   appName: "Auselia irrigation",
-  navOverview: "Overview",
+  navOverview: "Irrigation",
   navSettings: "Settings",
   navSystem: "System",
   navExport: "Export",
@@ -292,8 +296,8 @@ const en: Strings = {
   state_nodata: "No data",
   setupHelp: "Won't water until it has a target weight and pump flow in Settings.",
   timerOff: "Off",
-  timer_em: "Emerald (manifold)",
-  timer_l40: "40 L pots",
+  timer_em: "Small plants (10 × 12 L)",
+  timer_l40: "Big plants (5 × 40 L)",
   open: "Open",
 
   weightChart: "Weight, last 7 days",
@@ -316,6 +320,10 @@ const en: Strings = {
   stop_no_gain: "No weight gain",
   stop_stale_data: "Stale data",
   stop_fault: "Fault",
+  stop_dose_done: "Dose delivered",
+  stop_aborted: "Stopped (new settings)",
+  stop_done: "Done",
+  alarm_relay_fault: "Relay driver not answering: pumps blocked",
   waterNow: "Water now",
   waterNowHelp: "One dose. The controller still applies its caps and lockouts, and won't run it if more than 2 minutes pass.",
   waterNowConfirm: "Water {plant} with {ml} ml now?",

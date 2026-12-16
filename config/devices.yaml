@@ -1,42 +1,39 @@
-# RS485 bus: one bus, 9600 8N1, every device set to its address alone before joining.
-# Registers marked VERIFY are from listings, not yet checked against a manual or the device.
+# What is actually wired (from the colleague's bench code, December 2026). One RS485 bus,
+# 9600 8N1; every device was set to its address alone before joining.
 bus: { baud: 9600, parity: N, stop_bits: 1 }
 
 devices:
-  scale_p1:  { address: 1,  type: load_cell_round, plant: p1 }
-  scale_p2:  { address: 2,  type: load_cell_round, plant: p2 }
-  scale_jug: { address: 3,  type: load_cell_round, plant: jug, step: 1 }
-  scale_p3:  { address: 4,  type: load_cell_round, plant: p3, step: 5 }
-  scale_p4:  { address: 5,  type: load_cell_round, plant: p4, step: 5 }
-  scale_p5:  { address: 6,  type: load_cell_round, plant: p5, step: 5 }
-  air:       { address: 10, type: xy_md02 }
-  soil_p1:   { address: 21, type: thc_s, plant: p1 }
-  soil_p2:   { address: 22, type: thc_s, plant: p2 }
-  soil_p3:   { address: 23, type: thc_s, plant: p3, step: 5 }
-  soil_p4:   { address: 24, type: thc_s, plant: p4, step: 5 }
-  soil_p5:   { address: 25, type: thc_s, plant: p5, step: 5 }
+  air:     { address: 1, type: xy_md02 }
+  soil_p2: { address: 2, type: thc_s, plant: p2 }   # control
+  soil_p3: { address: 3, type: thc_s, plant: p3 }   # Hope (drought)
 
 types:
-  load_cell_round:
-    registers: VERIFY   # no public manual: ask the seller (supply range, register map, raw counts or only tared weight)
-  xy_md02:              # VERIFY
-    temperature_c: { fn: 4, reg: 0x0001, scale: 0.1 }
+  xy_md02:              # VERIFY registers against the real sensor
+    temperature_c: { fn: 4, reg: 0x0001, scale: 0.1, signed: true }
     humidity_pct:  { fn: 4, reg: 0x0002, scale: 0.1 }
-    address_reg: 0x0101
-    baud_reg: 0x0102
-  thc_s:                # VERIFY. Ships at 4800 baud, address 1.
-    moisture_pct: { fn: 3, reg: 0x0000, scale: 0.1 }
+  thc_s:                # confirmed on the bench: moisture, temperature, EC
+    moisture_pct:  { fn: 3, reg: 0x0000, scale: 0.1 }
     temperature_c: { fn: 3, reg: 0x0001, scale: 0.1, signed: true }
-    ec_us_cm:     { fn: 3, reg: 0x0002, scale: 1 }
+    ec_us_cm:      { fn: 3, reg: 0x0002, scale: 1 }
     address_reg: 0x07D0
     baud_reg: 0x07D1
 
+# Scales are not on the bus: each has an analog output on the board's ADC header (GPIO1-3).
+# Calibration lives in firmware/include/site_config.h (and the serial console).
+# Names follow Matthias's scales: P1 weighs the water jug, P2 is the control plant, P3 is Hope
+# (drought). There is no plant "p1".
+scales:
+  jug: { gpio: 1 }
+  p2:  { gpio: 2 }      # control
+  p3:  { gpio: 3 }      # Hope, drought
+
 relays:   # COM = +12 V, NO = pump +, pump - = GND. One pump on at a time (3 A supply).
-  1: p1
-  2: p2
-  3: em
-  4: l40
-  5: p3
-  6: p4
-  7: p5
+          # As wired (December 2026); the firmware's RELAY_MAP (site_config.h) matches.
+  1: l40    # big plants, 5 x 40 L pots (timer)
+  2: p2     # control plant (weighed)
+  3: p3     # Hope, drought (weighed)
+  4: em     # small plants, 10 x 12 L pots (timer). Id kept from the brief's "Emerald manifold"
+  5: spare
+  6: spare
+  7: spare
   8: spare

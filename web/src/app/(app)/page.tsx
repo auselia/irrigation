@@ -1,4 +1,5 @@
 import Link from "next/link";
+import AutoRefresh from "@/components/auto-refresh";
 import { Badge, Card, Dot, Notice, PageTitle, Stat, fmt } from "@/components/ui";
 import { resetAlarm } from "@/app/command-actions";
 import { canOperate, requireMember } from "@/lib/session";
@@ -44,6 +45,7 @@ export default async function OverviewPage() {
 
   return (
     <>
+      <AutoRefresh />
       <PageTitle>{t.navOverview}</PageTitle>
 
       <Card className="mb-4">

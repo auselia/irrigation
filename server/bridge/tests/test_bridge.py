@@ -108,10 +108,12 @@ class BridgeTest(unittest.TestCase):
               "data": {"delivered_g": 128.7, "stop": "target_reached"}}
         send(b, "event", ev)
         send(b, "event", ev)
-        send(b, "event", {"kind": "boot"})  # no ts/boot_id/seq
+        send(b, "event", {"kind": "boot"})  # no boot_id/seq: dropped
+        send(b, "event", {"ts": "1970-01-01T00:00:05Z", "boot_id": "ab12cd34", "seq": 1, "kind": "boot"})  # kept
         b.handle("auselia/rig1/event", b"not json")
         rows = list(csv.DictReader((self.tmp / "events-2026-11.csv").open()))
         self.assertEqual(len(rows), 1)
+        self.assertEqual(b.store.backlog(), (0, 2))  # the clockless boot event is kept too
         self.assertEqual(json.loads(rows[0]["data_json"])["delivered_g"], 128.7)
 
     def test_header_change_goes_to_new_file(self):

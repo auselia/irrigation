@@ -37,9 +37,6 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Recordings-only for now: the irrigation overview is hidden until the rig runs (see (app)/layout.tsx).
-  async redirects() {
-    return [{ source: "/", destination: "/recordings", permanent: false }];
-  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

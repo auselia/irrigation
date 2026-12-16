@@ -12,7 +12,7 @@ import time
 from typing import Any, Callable
 
 from .cloud import Cloud, CloudError
-from .columns import flatten, keep_known, load_columns, parse_ts
+from .columns import flatten, keep_known, load_columns, now_second, parse_ts
 from .csvlog import CsvLog
 from .settings import Settings
 from .store import Store
@@ -70,11 +70,16 @@ class Bridge:
             self.csv.sample(ts, row)
 
     def on_event(self, msg: dict[str, Any]) -> None:
-        ts = parse_ts(msg.get("ts"))
         boot, seq, kind = msg.get("boot_id"), msg.get("seq"), msg.get("kind")
-        if ts is None or not isinstance(boot, str) or not isinstance(seq, int) or not isinstance(kind, str):
+        if not isinstance(boot, str) or not isinstance(seq, int) or not isinstance(kind, str):
             log.warning("ignoring malformed event: %s", str(msg)[:200])
             return
+        ts = parse_ts(msg.get("ts"))
+        if ts is None:
+            # Controller clock not set yet (e.g. the boot event before NTP): keep the event,
+            # stamped with the bridge's own time.
+            ts = now_second()
+            log.warning("event %s %s had no valid time; stamped %s", boot, seq, ts)
         ev = {"boot_id": boot, "seq": seq, "ts": ts, "kind": kind,
               "target": str(msg.get("target") or ""), "data": msg.get("data") if isinstance(msg.get("data"), dict) else {}}
         if self.store.add_event(ev):
