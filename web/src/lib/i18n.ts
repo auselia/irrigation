@@ -3,7 +3,7 @@ export type Lang = "es" | "en";
 
 const es = {
   appName: "Riego Auselia",
-  navOverview: "Resumen",
+  navOverview: "Riego",
   navSettings: "Ajustes",
   navSystem: "Sistema",
   navExport: "Exportar",
@@ -232,7 +232,7 @@ export type Strings = typeof es;
 
 const en: Strings = {
   appName: "Auselia irrigation",
-  navOverview: "Overview",
+  navOverview: "Irrigation",
   navSettings: "Settings",
   navSystem: "System",
   navExport: "Export",
