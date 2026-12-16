@@ -8,6 +8,11 @@
 // #define STATIC_SUBNET  255, 255, 255, 0
 // #define STATIC_DNS     192, 168, 1, 1
 
+// ---- Wi-Fi (optional): a second network next to Ethernet, for redundancy. 2.4 GHz only
+// (ESP32-S3). Internet traffic leaves over Wi-Fi; the lab switch stays on Ethernet.
+// #define WIFI_SSID     "wifi-campus"
+// #define WIFI_PASSWORD "..."
+
 // ---- MQTT broker on the lab PC (server/README.md) ----
 #define MQTT_URI      "mqtt://192.168.1.10:1883"
 #define MQTT_USER     "controller"

@@ -162,6 +162,8 @@ static void publishStatus() {
   d["free_heap"] = ESP.getFreeHeap();
   d["modbus_errors_1h"] = modbus::errors() - hour_start_errors;
   d["relays_ok"] = relays::ok();
+  d["wifi_ip"] = net::wifiIp();
+  d["wifi_rssi"] = net::wifiRssi();
   std::string out;
   serializeJson(d, out);
   net::publish("status", out, true);
@@ -330,6 +332,10 @@ static void console() {
       }
       Serial.printf("eth %d mqtt %d ip %s ntp %d relays 0x%02x ok %d settings v%d\n", net::ethUp(), net::mqttUp(),
                     net::ip().c_str(), net::ntpSyncedRecently(), relays::state(), relays::ok(), (int)applied_version);
+      Serial.printf("wifi %d ip %s rssi %d dBm\n", net::wifiUp(), net::wifiIp().c_str(), net::wifiRssi());
+    } else if (line == "nettest") {
+      Serial.printf("internet check over Wi-Fi: %d (204 = OK, 200/30x = captive portal, <0 = no connection)\n",
+                    net::internetCheck());
     } else if (n >= 2) {
       int i = -1;
       for (int k = 0; k < kNumScales; k++) if (strcmp(kScales[k].target, target) == 0) i = k;
@@ -364,7 +370,7 @@ static void console() {
         prefs.putBytes(key, pair, sizeof pair);
       }
     } else {
-      Serial.println("commands: raw | cal <id> zero | cal <id> span <grams> | cal <id> clear");
+      Serial.println("commands: raw | nettest | cal <id> zero | cal <id> span <grams> | cal <id> clear");
     }
     line.clear();
   }

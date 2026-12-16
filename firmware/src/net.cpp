@@ -2,6 +2,8 @@
 
 #include <Arduino.h>
 #include <ETH.h>
+#include <HTTPClient.h>
+#include <WiFi.h>
 #include <SPI.h>
 #include <esp_sntp.h>
 #include <mqtt_client.h>
@@ -17,7 +19,7 @@ constexpr int kCs = 16, kIrq = 12, kRst = 39, kSck = 15, kMiso = 14, kMosi = 13;
 constexpr size_t kMaxInbox = 16;
 
 esp_mqtt_client_handle_t client = nullptr;
-volatile bool eth_up = false, mqtt_up = false, reconnected = false;
+volatile bool eth_up = false, wifi_up = false, mqtt_up = false, reconnected = false;
 volatile time_t last_ntp = 0;
 std::mutex mu;
 std::deque<std::pair<std::string, std::string>> inbox;
@@ -31,6 +33,14 @@ void onNet(arduino_event_id_t event) {
     case ARDUINO_EVENT_ETH_DISCONNECTED:
     case ARDUINO_EVENT_ETH_LOST_IP:
     case ARDUINO_EVENT_ETH_STOP: eth_up = false; break;
+    case ARDUINO_EVENT_WIFI_STA_GOT_IP:
+      wifi_up = true;
+      // Internet (NTP fallback, later the direct website upload) leaves over Wi-Fi; the lab
+      // switch is a directly connected subnet, so the broker stays on Ethernet.
+      Network.setDefaultInterface(WiFi.STA);
+      break;
+    case ARDUINO_EVENT_WIFI_STA_DISCONNECTED:
+    case ARDUINO_EVENT_WIFI_STA_LOST_IP: wifi_up = false; break;
     default: break;
   }
 }
@@ -73,6 +83,12 @@ void begin() {
   ETH.config(IPAddress(STATIC_IP), IPAddress(STATIC_GATEWAY), IPAddress(STATIC_SUBNET), IPAddress(STATIC_DNS));
 #endif
 
+#ifdef WIFI_SSID
+  WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+#endif
+
   setenv("TZ", LOCAL_TZ, 1);
   tzset();
   esp_sntp_setoperatingmode(ESP_SNTP_OPMODE_POLL);
@@ -105,6 +121,20 @@ bool ethUp() { return eth_up; }
 bool mqttUp() { return mqtt_up; }
 std::string ip() { return eth_up ? std::string(ETH.localIP().toString().c_str()) : std::string(); }
 bool ntpSyncedRecently() { return last_ntp != 0 && time(nullptr) - last_ntp < 24 * 3600; }
+
+bool wifiUp() { return wifi_up; }
+std::string wifiIp() { return wifi_up ? std::string(WiFi.localIP().toString().c_str()) : std::string(); }
+int wifiRssi() { return wifi_up ? WiFi.RSSI() : 0; }
+
+int internetCheck() {
+  if (!wifi_up) return -100;
+  HTTPClient http;
+  http.setTimeout(5000);
+  if (!http.begin("http://connectivitycheck.gstatic.com/generate_204")) return -101;
+  int code = http.GET();
+  http.end();
+  return code;
+}
 
 bool publish(const char* sub, const std::string& payload, bool retain) {
   if (!client) return false;
