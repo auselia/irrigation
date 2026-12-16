@@ -317,9 +317,10 @@ static void sensorTask(void*) {
 
 static bool watching = false;
 
-// Bench test: switch one relay on for a few seconds to see which pump it drives. Bypasses the
-// watering logic's lockouts on purpose (e.g. a broken jug scale), but never runs during a
-// watering, never longer than 10 s, and Enter stops it.
+// Bench test: switch one relay on to see which pump it drives (or to measure its flow into a
+// container). Bypasses the watering logic's lockouts on purpose (e.g. a broken jug scale), but
+// never runs during a watering, never longer than 60 s, and 0 or Enter stops it.
+static constexpr float kKeyTestS = 30, kMaxTestS = 60;
 static int test_channel = 0;
 static uint64_t test_until = 0;
 static void stopPumpTest(const char* why) {
@@ -345,13 +346,13 @@ static void console() {
   static std::string line;
   while (Serial.available()) {
     char ch = (char)Serial.read();
-    // Single keys, no Enter (like Matthias's relay test): 1-8 runs that pump 3 s, 0 stops.
+    // Single keys, no Enter (like Matthias's relay test): 1-8 runs that pump 30 s, 0 stops.
     if (line.empty() && ch >= '0' && ch <= '8') {
       if (ch == '0') {
         stopPumpTest("0 pressed");
       } else {
-        char cmd[12];
-        snprintf(cmd, sizeof cmd, "pump %c", ch);
+        char cmd[16];
+        snprintf(cmd, sizeof cmd, "pump %c %d", ch, (int)kKeyTestS);
         line = cmd;
         ch = '\n';
       }
@@ -370,10 +371,10 @@ static void console() {
       continue;
     }
     int pch = 0;
-    float secs = 3;
+    float secs = kKeyTestS;
     if (sscanf(line.c_str(), "pump %d %f", &pch, &secs) >= 1) {
-      if (pch < 1 || pch > 8 || secs <= 0 || secs > 10) {
-        Serial.println("usage: pump <channel 1-8> [seconds, up to 10, default 3]");
+      if (pch < 1 || pch > 8 || secs <= 0 || secs > kMaxTestS) {
+        Serial.println("usage: pump <channel 1-8> [seconds, up to 60, default 30]");
       } else if (ctl.busy() || ctl.relay() != 0) {
         Serial.println("refused: a watering is running");
       } else if (!relays::ok()) {
@@ -381,7 +382,7 @@ static void console() {
       } else {
         test_channel = pch;
         test_until = nowMs() + (uint64_t)(secs * 1000);
-        Serial.printf("pump test CH%d on for %.1f s (Enter stops)\n", pch, secs);
+        Serial.printf("pump test CH%d on for %.1f s (0 or Enter stops)\n", pch, secs);
         publishEvent("pump_test", "", "{\"channel\":" + std::to_string(pch) + ",\"seconds\":" + std::to_string(secs) + "}");
       }
       line.clear();
@@ -435,7 +436,7 @@ static void console() {
         prefs.putBytes(key, pair, sizeof pair);
       }
     } else {
-      Serial.println("commands: 1-8 run that pump 3 s, 0 stops | raw | watch | pump <ch> [s] | nettest | cal <id> zero | cal <id> span <grams> | cal <id> clear");
+      Serial.println("commands: 1-8 run that pump 30 s, 0 stops | raw | watch | pump <ch> [s] | nettest | cal <id> zero | cal <id> span <grams> | cal <id> clear");
     }
     line.clear();
   }
