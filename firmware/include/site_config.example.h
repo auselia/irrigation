@@ -37,12 +37,17 @@
   {2, "p2",  MATTHIAS(0.3099f, 0.03097f)}, \
   {3, "p3",  MATTHIAS(0.4018f, 0.03700f)}, \
 }
-// A pot counts as stable when the filtered window spans at most this many grams.
-#define SCALE_STABLE_BAND_G 30.0f
+// A pot counts as stable when the filtered window spans at most this many grams. Measured
+// 2026-12-16 with 12 V on: filtered noise ~15 g sd (P2), ~8 g (P3), 60-90 s range 63 g / 32 g.
+// 60 g still catches someone touching a pot (hundreds of grams).
+#define SCALE_STABLE_BAND_G 60.0f
 
-// ---- Relays: which channel (1-8) drives which pump. CONFIRM against the wiring before
-// connecting pumps: a wrong channel waters the wrong pot. Order: p1, p2, p3, p4, p5, em, l40.
-#define RELAY_MAP { 1, 2, 5, 6, 7, 3, 4 }
+// ---- Relays: which channel (1-8) drives which pump, as wired (December 2026):
+//   CH1 big plants (5 x 40 L pots)  -> l40     CH2 control plant -> p2
+//   CH3 Hope, drought               -> p3      CH4 small plants (10 x 12 L pots) -> em
+// Order: p1, p2, p3, p4, p5, em, l40. p1/p4/p5 have no pump yet (P1 is the jug); they get
+// spare channels so the map stays one-to-one, and are never switched without settings.
+#define RELAY_MAP { 5, 2, 3, 6, 7, 4, 1 }
 
 // ---- RS485 Modbus devices (all 9600 8N1) ----
 #define AIR_ADDRESS 1                                 // XY-MD02 temperature / humidity

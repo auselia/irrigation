@@ -27,6 +27,9 @@
 #include "site_config.h"
 
 static const char* kFirmware = "0.1.0";
+#ifndef SCALE_SAMPLES
+#define SCALE_SAMPLES 1024
+#endif
 static constexpr time_t kValidAfter = 1767225600;  // 2026-01-01: anything earlier means no clock yet
 
 struct ScaleCfg {
@@ -277,12 +280,16 @@ static void sensorTask(void*) {
   uint64_t last_bus = 0;
   for (;;) {
     for (int i = 0; i < kNumScales; i++) {
-      uint32_t sum = 0;
-      for (int k = 0; k < 64; k++) {
+      // The ESP32 ADC is noisy (about 20 mV per sample here): average many samples per reading.
+      // Spread over exactly 200 ms = 10 cycles of 50 Hz mains, so hum averages out.
+      uint32_t sum = 0, n = 0;
+      uint64_t start = esp_timer_get_time();
+      while (esp_timer_get_time() - start < 200000) {
         sum += analogReadMilliVolts(kScales[i].pin);
-        delayMicroseconds(250);
+        n++;
+        delayMicroseconds(50);
       }
-      float mv = sum / 64.0f;
+      float mv = n ? sum / (float)n : 0;
       std::lock_guard<std::mutex> lock(sens_mu);
       // Near 0 V or the rail: the amplifier is unplugged or saturated.
       scales[i].ok = mv > 20 && mv < 3100;
@@ -302,7 +309,7 @@ static void sensorTask(void*) {
       air = a;
       for (int i = 0; i < kNumSoil; i++) soil[i] = so[i];
     }
-    vTaskDelay(pdMS_TO_TICKS(1000 - kNumScales * 16));
+    vTaskDelay(pdMS_TO_TICKS(1000));
   }
 }
 

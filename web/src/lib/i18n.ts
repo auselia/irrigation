@@ -67,8 +67,8 @@ const es = {
   state_nodata: "Sin datos",
   setupHelp: "No riega hasta que tenga peso objetivo y caudal de bomba en Ajustes.",
   timerOff: "Apagado",
-  timer_em: "Emerald (manifold)",
-  timer_l40: "Macetas de 40 L",
+  timer_em: "Plantas chicas (10 × 12 L)",
+  timer_l40: "Plantas grandes (5 × 40 L)",
   open: "Ver",
 
   weightChart: "Peso, últimos 7 días",
@@ -296,8 +296,8 @@ const en: Strings = {
   state_nodata: "No data",
   setupHelp: "Won't water until it has a target weight and pump flow in Settings.",
   timerOff: "Off",
-  timer_em: "Emerald (manifold)",
-  timer_l40: "40 L pots",
+  timer_em: "Small plants (10 × 12 L)",
+  timer_l40: "Big plants (5 × 40 L)",
   open: "Open",
 
   weightChart: "Weight, last 7 days",
