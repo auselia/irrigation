@@ -23,11 +23,19 @@ export function systemHealth(row: StatusRow | null, lastSampleTs: string | null,
   return { bridge, bridgeAge, controller, ctrlAge, data, sampleAge, ntp: row?.status?.ntp_synced !== false };
 }
 
-// Alarms whose latest event (per target + code) is an "alarm", not an "alarm_clear".
+// Alarms the controller keeps through a reboot until someone resets them. Every other alarm
+// starts over at boot: if its cause is still there, the controller raises it again.
+const LATCHED = new Set(["no_weight_gain", "pump_overrun"]);
+
+// Alarms whose latest event (per target + code) is an "alarm", not an "alarm_clear", ignoring
+// non-latched alarms raised before the controller's latest boot.
 export function activeAlarms(events: EventRow[]) {
+  const sorted = [...events].sort((a, b) => a.ts.localeCompare(b.ts));
+  const lastBoot = sorted.filter((e) => e.kind === "boot").at(-1)?.ts ?? "";
   const latest = new Map<string, EventRow>();
-  for (const e of [...events].sort((a, b) => a.ts.localeCompare(b.ts))) {
+  for (const e of sorted) {
     if (e.kind !== "alarm" && e.kind !== "alarm_clear") continue;
+    if (e.ts < lastBoot && !LATCHED.has(String(e.data?.code ?? ""))) continue;
     const code = String(e.data?.code ?? "");
     latest.set(`${e.target}|${code}`, e);
   }
@@ -54,13 +62,14 @@ export function deliveredSince(events: EventRow[], target: string, since: Date):
     }, 0);
 }
 
-export type PlantState = "ok" | "alarm" | "off" | "setup" | "nodata";
+export type PlantState = "ok" | "alarm" | "off" | "setup" | "nodata" | "timer";
 
 export function plantState(id: PlantId, settings: Settings | null, latest: SampleData | null, alarms: { target: string }[]): PlantState {
   const p = settings?.plants?.[id];
   if (!p) return "off";
   if (alarms.some((a) => a.target === id)) return "alarm";
   if (!p.enabled) return "off";
+  if (p.target_g === null && (p.timer_s ?? 0) > 0) return "timer";
   if (p.target_g === null || p.pump_ml_per_s === null) return "setup";
   if (!latest || typeof latest[`${id}_weight_g`] !== "number") return "nodata";
   return "ok";

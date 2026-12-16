@@ -297,6 +297,63 @@ void test_relay_map_validation() {
   TEST_ASSERT_TRUE(setRelayMap(back));
 }
 
+void test_timed_plants_and_groups_in_turn() {
+  // The rig as configured on 2026-12-16: every circuit 60 s, morning and afternoon, 5 min apart.
+  const char* js = R"({"version": 4,
+    "plants": {
+      "p2": {"enabled": true, "treatment": "control", "target_g": null, "timer_s": 60, "pump_ml_per_s": null,
+             "trigger_deficit_g": 60, "tolerance_g": 20, "max_dose_ml": 150, "max_daily_ml": 800,
+             "schedule": ["08:05", "18:05"], "on_deficit": true},
+      "p3": {"enabled": true, "treatment": "drought", "target_g": null, "timer_s": 60, "pump_ml_per_s": null,
+             "trigger_deficit_g": 60, "tolerance_g": 20, "max_dose_ml": 150, "max_daily_ml": 400,
+             "schedule": ["08:10", "18:10"], "on_deficit": true}},
+    "timers": {"l40": {"enabled": true, "times": ["08:00", "18:00"], "duration_s": 60},
+               "em":  {"enabled": true, "times": ["08:15", "18:15"], "duration_s": 60}},
+    "safety": {"settle_s": 60, "max_pulse_s": 30, "stale_after_s": 180, "jug_low_g": 2000}})";
+  Settings s;
+  std::vector<std::string> errs;
+  TEST_ASSERT_TRUE_MESSAGE(parseSettings(js, strlen(js), s, errs), errs.empty() ? "" : errs[0].c_str());
+  TEST_ASSERT_TRUE(s.plants[1].timed());
+  Sim sim;
+  sim.c.apply(s, sim.now);
+  sim.clk.minute = 7 * 60 + 59;
+  // The scales go silent: a timed plant doesn't need them.
+  for (int k = 0; k < 25 * 60; k++) {
+    sim.now += 1000;
+    if (sim.now % 60000 == 0) sim.clk.minute++;
+    sim.clk.utc_s++;
+    int ch = sim.c.relay();
+    if (ch) sim.relay_seconds[ch]++;
+    sim.c.tick(sim.now, sim.clk, sim.plants, sim.jug);
+  }
+  TEST_ASSERT_EQUAL(60, sim.relay_seconds[4]);  // l40 (CH4 in the default map)
+  TEST_ASSERT_EQUAL(60, sim.relay_seconds[2]);  // p2
+  TEST_ASSERT_EQUAL(60, sim.relay_seconds[5]);  // p3
+  TEST_ASSERT_EQUAL(60, sim.relay_seconds[3]);  // em
+  auto ev = sim.events();
+  TEST_ASSERT_TRUE(Sim::hasEvent(ev, "watering_end", "p2", "\"mode\":\"timer\""));
+  // Not again the same morning.
+  sim.run(30 * 60);
+  TEST_ASSERT_EQUAL(60, sim.relay_seconds[2]);
+}
+
+void test_timed_plant_blocked_by_jug_low() {
+  const char* js = R"({"version": 5, "plants": {"p2": {"enabled": true, "treatment": "control", "target_g": null,
+    "timer_s": 60, "schedule": ["08:05"]}}, "timers": {},
+    "safety": {"settle_s": 60, "max_pulse_s": 30, "stale_after_s": 180, "jug_low_g": 2000}})";
+  Settings s;
+  std::vector<std::string> errs;
+  TEST_ASSERT_TRUE(parseSettings(js, strlen(js), s, errs));
+  Sim sim;
+  sim.c.apply(s, sim.now);
+  sim.clk.minute = 8 * 60 + 4;
+  for (int k = 0; k < 300; k++) {
+    sim.jug = {true, 500, true, sim.now + 1000};
+    sim.run(1);
+  }
+  TEST_ASSERT_EQUAL(0, sim.relay_seconds[2]);
+}
+
 // ---------------- scale ----------------
 
 void test_scale_filter() {
@@ -328,6 +385,8 @@ int main(int, char**) {
   RUN_TEST(test_state_survives_reboot);
   RUN_TEST(test_new_settings_abort_running_watering);
   RUN_TEST(test_relay_map_validation);
+  RUN_TEST(test_timed_plants_and_groups_in_turn);
+  RUN_TEST(test_timed_plant_blocked_by_jug_low);
   RUN_TEST(test_scale_filter);
   return UNITY_END();
 }

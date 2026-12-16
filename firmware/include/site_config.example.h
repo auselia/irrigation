@@ -37,6 +37,10 @@
   {2, "p2",  MATTHIAS(0.3099f, 0.03097f)}, \
   {3, "p3",  MATTHIAS(0.4018f, 0.03700f)}, \
 }
+// 1 = the jug scale's weight blocks the pumps when below safety.jug_low_g. Set 0 while the jug
+// scale is not working (it is still read and logged, just not used for safety).
+#define JUG_LEVEL_CHECK 1
+
 // A pot counts as stable when the filtered window spans at most this many grams. Measured
 // 2026-12-16 with 12 V on: filtered noise ~15 g sd (P2), ~8 g (P3), 60-90 s range 63 g / 32 g.
 // 60 g still catches someone touching a pot (hundreds of grams).

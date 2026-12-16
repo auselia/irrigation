@@ -73,9 +73,16 @@ bool Controller::plantLocked(int i) const {
   return has(id, "stale_data") || has(id, "no_weight_gain") || has(id, "pump_overrun") || jugLow();
 }
 
+// A plant watered by time doesn't need its scale, so a stale scale doesn't block it.
+bool Controller::timedLocked(int i) const {
+  const std::string id = plantId(i);
+  return has(id, "pump_overrun") || jugLow();
+}
+
 std::vector<std::string> Controller::lockouts() const {
   std::vector<std::string> out;
-  for (int i = 0; i < kPlants; i++) if (s_.plants[i].present && plantLocked(i)) out.push_back(plantId(i));
+  for (int i = 0; i < kPlants; i++)
+    if (s_.plants[i].present && (s_.plants[i].timed() ? timedLocked(i) : plantLocked(i))) out.push_back(plantId(i));
   for (int i = 0; i < kTimers; i++)
     if (s_.timers[i].present && (jugLow() || has(timerId(i), "pump_overrun"))) out.push_back(timerId(i));
   return out;
@@ -164,6 +171,7 @@ bool Controller::queued(Request::Kind k, int idx) const {
 void Controller::enqueue(const Request& r) {
   if (queued(r.kind, r.idx)) return;
   if (r.kind == Request::Plant && job_.kind == Job::Plant && job_.idx == r.idx) return;
+  if (r.kind == Request::PlantTimed && job_.kind == Job::PlantTimed && job_.idx == r.idx) return;
   if (r.kind == Request::Timer && job_.kind == Job::Timer && job_.idx == r.idx) return;
   queue_.push_back(r);
 }
@@ -203,11 +211,15 @@ void Controller::tick(uint64_t now, const ClockInfo& clk, const Reading plants[k
 
   if (job_.kind == Job::Plant) stepPlant(now, plants[job_.idx]);
   else if (job_.kind == Job::Timer) stepTimer(now);
+  else if (job_.kind == Job::PlantTimed) stepPlantTimed(now, plants[job_.idx]);
   if (job_.kind == Job::None) startNext(now, plants);
 
   // Last line of defence: a relay may never stay on past its own limit, whatever the state.
   if (relay_ != 0) {
-    float limit_s = (job_.kind == Job::Timer ? s_.timers[job_.idx].duration_s : s_.safety.max_pulse_s) + 2.0f;
+    float limit_s = (job_.kind == Job::Timer        ? s_.timers[job_.idx].duration_s
+                     : job_.kind == Job::PlantTimed ? job_.run_s
+                                                    : s_.safety.max_pulse_s) +
+                    2.0f;
     if (now - job_.relay_on_at > (uint64_t)(limit_s * 1000.0f)) {
       std::string target = job_.kind == Job::Timer ? timerId(job_.idx) : plantId(job_.idx);
       raise(target, "pump_overrun", "pump stayed on past its limit");
@@ -223,11 +235,11 @@ void Controller::scheduleAndDeficit(uint64_t now, const ClockInfo& clk, const Re
     auto due = [&](uint16_t slot) { return clk.minute >= slot && clk.minute < slot + 10; };
     for (int i = 0; i < kPlants; i++) {
       const PlantSettings& p = s_.plants[i];
-      if (!p.canWater()) continue;
+      if (!p.canWater() && !p.timed()) continue;
       for (int j = 0; j < p.n_schedule; j++) {
         if (due(p.schedule[j]) && fired_[i][j] != clk.day) {
           fired_[i][j] = clk.day;
-          enqueue({Request::Plant, i, "schedule", 0, now});
+          enqueue({p.canWater() ? Request::Plant : Request::PlantTimed, i, "schedule", 0, now});
         }
       }
     }
@@ -270,6 +282,29 @@ bool Controller::startNext(uint64_t now, const Reading plants[kPlants]) {
       JsonDocument d;
       d["reason"] = q.reason;
       emit("watering_start", timerId(q.idx), json(d));
+      return true;
+    }
+
+    if (q.kind == Request::PlantTimed) {
+      queue_.erase(queue_.begin());
+      const PlantSettings& p = s_.plants[q.idx];
+      if (!p.timed() || timedLocked(q.idx)) continue;
+      const Reading& r = plants[q.idx];
+      job_ = Job();
+      job_.kind = Job::PlantTimed;
+      job_.idx = q.idx;
+      job_.reason = q.reason;
+      job_.run_s = p.timer_s;
+      job_.had_weight = r.valid;
+      job_.w_start = job_.w_last = r.grams;
+      job_.phase_end = now + (uint64_t)(p.timer_s * 1000.0f);
+      job_.relay_on_at = now;
+      relay_ = plantRelay(q.idx);
+      JsonDocument d;
+      d["reason"] = q.reason;
+      d["mode"] = "timer";
+      if (r.valid) d["weight_before_g"] = round1(r.grams);
+      emit("watering_start", plantId(q.idx), json(d));
       return true;
     }
 
@@ -394,6 +429,18 @@ void Controller::stepPlant(uint64_t now, const Reading& r) {
   startPulse(now, remaining);
 }
 
+void Controller::stepPlantTimed(uint64_t now, const Reading& r) {
+  if (r.valid) {
+    job_.w_last = r.grams;
+    if (!job_.had_weight) {
+      job_.had_weight = true;
+      job_.w_start = r.grams;
+    }
+  }
+  if (now < job_.phase_end) return;
+  finish(now, "done");
+}
+
 void Controller::stepTimer(uint64_t now) {
   if (now < job_.phase_end) return;
   finish(now, "done");
@@ -412,6 +459,25 @@ void Controller::finish(uint64_t now, const char* stop) {
     d["weight_before_g"] = round1(job_.w_start);
     d["weight_after_g"] = round1(job_.w_last);
     d["delivered_g"] = round1(std::max(0.0f, job_.w_last - job_.w_start));
+    d["stop"] = stop;
+    emit("watering_end", plantId(job_.idx), json(d));
+    last_end_[job_.idx] = now;
+    ended_once_[job_.idx] = true;
+  } else if (job_.kind == Job::PlantTimed) {
+    const PlantSettings& p = s_.plants[job_.idx];
+    float ran = std::min((float)(now - job_.relay_on_at) / 1000.0f, job_.run_s);
+    d["mode"] = "timer";
+    d["pump_s"] = round1(ran);
+    // The weight change right after pumping is only indicative (the pot hasn't settled).
+    if (job_.had_weight) {
+      d["weight_before_g"] = round1(job_.w_start);
+      d["weight_after_g"] = round1(job_.w_last);
+    }
+    if (!std::isnan(p.pump_ml_per_s)) {
+      float ml = ran * p.pump_ml_per_s;
+      d["delivered_ml_est"] = round1(ml);
+      daily_[job_.idx] += ml;
+    }
     d["stop"] = stop;
     emit("watering_end", plantId(job_.idx), json(d));
     last_end_[job_.idx] = now;

@@ -84,21 +84,22 @@ class Controller {
 
  private:
   struct Request {
-    enum Kind { Plant, Timer } kind;
+    enum Kind { Plant, Timer, PlantTimed } kind;
     int idx;
     std::string reason;  // schedule | deficit | manual
     float ml;            // manual only
     uint64_t queued_ms;
   };
   struct Job {
-    enum Kind { None, Plant, Timer } kind = None;
+    enum Kind { None, Plant, Timer, PlantTimed } kind = None;
     enum Phase { Pulse, Settle } phase = Pulse;
     int idx = -1;
     std::string reason;
     bool manual = false;
     float goal_ml = 0;
     float w_start = 0, w_last = 0, w_before_pulse = 0;
-    float pump_s = 0, expected_ml = 0, gained_g = 0, pulse_s = 0;
+    float pump_s = 0, expected_ml = 0, gained_g = 0, pulse_s = 0, run_s = 0;
+    bool had_weight = false;
     int pulses = 0, settle_waits = 0;
     uint64_t phase_end = 0, relay_on_at = 0;
   };
@@ -110,6 +111,7 @@ class Controller {
   void clear(const std::string& target, const std::string& code);
   bool has(const std::string& target, const std::string& code) const;
   bool plantLocked(int i) const;
+  bool timedLocked(int i) const;
   bool jugLow() const { return has("system", "jug_low") || has("system", "relay_fault"); }
   void emit(const std::string& kind, const std::string& target, const std::string& data);
   void enqueue(const Request& r);
@@ -119,6 +121,7 @@ class Controller {
   bool startNext(uint64_t now, const Reading plants[kPlants]);
   void stepPlant(uint64_t now, const Reading& r);
   void stepTimer(uint64_t now);
+  void stepPlantTimed(uint64_t now, const Reading& r);
   void startPulse(uint64_t now, float remaining_ml);
   void finish(uint64_t now, const char* stop);
 

@@ -117,6 +117,8 @@ bool parseSettings(const char* json, size_t len, Settings& out, std::vector<std:
       ps.pump_ml_per_s = num(p["pump_ml_per_s"], where("pump_ml_per_s"), 0.01f, limits::kFlowMax, true, NAN, errors);
       ps.n_schedule = times(p["schedule"], where("schedule"), ps.schedule, errors);
       ps.on_deficit = p["on_deficit"] | true;
+      ps.timer_s = num(p["timer_s"], where("timer_s"), 0, limits::kTimerMax, true, 0, errors);
+      if (std::isnan(ps.timer_s)) ps.timer_s = 0;
       JsonObjectConst sc = p["scale"];
       if (!sc.isNull()) {
         float z = num(sc["zero_raw"], where("scale.zero_raw"), -1e6f, 1e6f, false, NAN, errors);

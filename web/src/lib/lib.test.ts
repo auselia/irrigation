@@ -86,6 +86,13 @@ describe("rig", () => {
       ev("2026-11-29T12:00:00Z", "alarm_clear", "p2", { code: "stale_data" }),
     ];
     expect(activeAlarms(events).map((a) => a.target)).toEqual(["p1"]);
+    // After a reboot: the stale jug alarm is gone, the latched one stays.
+    const rebooted = [
+      ev("2026-11-29T10:00:00Z", "alarm", "system", { code: "jug_low" }),
+      ev("2026-11-29T10:01:00Z", "alarm", "p2", { code: "no_weight_gain" }),
+      ev("2026-11-29T11:00:00Z", "boot", ""),
+    ];
+    expect(activeAlarms(rebooted).map((a) => a.code)).toEqual(["no_weight_gain"]);
   });
   it("sums water since a time, weights for plants and estimates for timers", () => {
     const events = [
@@ -104,6 +111,10 @@ describe("rig", () => {
     const setup = structuredClone(base);
     setup.plants.p1!.pump_ml_per_s = null;
     expect(plantState("p1", setup, null, [])).toBe("setup");
+    const timed = structuredClone(base);
+    timed.plants.p1!.target_g = null;
+    timed.plants.p1!.timer_s = 60;
+    expect(plantState("p1", timed, null, [])).toBe("timer");
   });
   it("vpd and daily use", () => {
     expect(vpdKpa(25, 50)).toBeCloseTo(1.584, 2);
