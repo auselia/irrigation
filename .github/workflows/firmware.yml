@@ -1,0 +1,30 @@
+name: Firmware
+
+on:
+  pull_request:
+    paths: ["firmware/**", ".github/workflows/firmware.yml"]
+  push:
+    branches: [main]
+    paths: ["firmware/**", ".github/workflows/firmware.yml"]
+
+jobs:
+  firmware:
+    name: Logic tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: firmware
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ hashFiles('firmware/platformio.ini') }}
+      - run: pip install platformio
+      - run: pio test -e native
+      - run: cp include/site_config.example.h include/site_config.h
+      - run: pio run -e controller

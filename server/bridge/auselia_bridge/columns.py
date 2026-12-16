@@ -46,6 +46,10 @@ def parse_ts(v: Any) -> str | None:
     return d.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def now_second() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def now_minute() -> str:
     return datetime.now(timezone.utc).replace(second=0, microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
 

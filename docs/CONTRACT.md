@@ -48,7 +48,7 @@ while the bridge restarts and none are missing from the CSV of record.
   "ts": "2026-11-29T14:03:12Z",
   "fw": "0.1.0",
   "uptime_s": 86400,
-  "boot_id": "7f3a",              // random per boot, 4+ hex chars
+  "boot_id": "7f3a91c2",          // random per boot, 8 hex chars
   "ntp_synced": true,
   "ip": "192.168.1.50",
   "config_version": 12,           // last applied settings version
@@ -77,9 +77,12 @@ The website shows the controller as offline when the last `status` is older than
 }
 ```
 
-- `weight_g` is the median-filtered average of ~10 reads, computed with the zero/span from
-  settings (never the module's own tare). `raw` is the module value it came from, so weights can
-  be recalculated after a recalibration.
+- `weight_g` is a trimmed mean of the last 10 one-second reads (each itself an average of 64 ADC
+  samples), computed with the calibration (never a module's own tare). `raw` is what it came
+  from, in **ADC millivolts** for the analog scales in use today, so weights can be recalculated
+  after a recalibration: `weight_g = (raw - zero_raw) * g_per_count`.
+- `stable` is true when the filtered window spans at most a set number of grams
+  (`SCALE_STABLE_BAND_G` in the firmware's site config).
 - `ok: false` means the device did not answer this cycle; its values are then `null`.
 - Devices that are not installed yet are simply absent.
 - VPD is **not** sent; the bridge and website compute it from `air.t_c` and `air.rh_pct`.
@@ -98,7 +101,7 @@ uploads idempotent.
 |---|---|---|
 | `boot` | — | `{ "fw": "0.1.0", "reset_reason": "power_on" }` |
 | `watering_start` | plant or group | `{ "reason": "schedule" \| "deficit" \| "manual", "weight_before_g": 2010.2 }` |
-| `watering_end` | plant or group | `{ "pump_s": 14.2, "pulses": 3, "weight_before_g": 2010.2, "weight_after_g": 2138.9, "delivered_g": 128.7, "stop": "target_reached" \| "dose_cap" \| "daily_cap" \| "no_gain" \| "stale_data" \| "fault" }` |
+| `watering_end` | plant or group | `{ "pump_s": 14.2, "pulses": 3, "weight_before_g": 2010.2, "weight_after_g": 2138.9, "delivered_g": 128.7, "stop": "target_reached" \| "dose_done" \| "dose_cap" \| "daily_cap" \| "no_gain" \| "stale_data" \| "fault" \| "aborted" }` (timer groups: `"done"`) |
 | `alarm` | plant, group or `system` | `{ "code": "...", "message": "..." }` |
 | `alarm_clear` | same | `{ "code": "..." }` |
 | `config_applied` | — | `{ "version": 12 }` |
@@ -107,8 +110,11 @@ uploads idempotent.
 Timer groups (`em`, `l40`) have no scale, so their `watering_end` carries `pump_s` and
 `delivered_ml_est` (from the calibrated flow) instead of weights.
 
-Alarm codes: `stale_data`, `no_weight_gain`, `daily_cap`, `jug_low`, `modbus_down`,
-`ntp_lost`, `pump_overrun`, `unstable_scale`. A plant with an active `stale_data`,
+Alarm codes: `stale_data`, `no_weight_gain`, `daily_cap`, `jug_low`, `relay_fault`,
+`pump_overrun`, `unstable_scale`. (`relay_fault`: the relay expander stopped answering, all
+pumping is blocked until it does.)
+
+`dose_done`: a manual dose delivered what was asked. `aborted`: new settings arrived mid-watering. A plant with an active `stale_data`,
 `no_weight_gain` or `pump_overrun` alarm is **locked out** until the alarm clears (`stale_data`)
 or someone resets it (the other two).
 
@@ -147,6 +153,10 @@ plants even from a bad website or a typo) and either applies all of it or none o
 | `duration_s` (timers) | 0–600 |
 | `target_g` | 100–30000 |
 
+Scale calibration, in order of precedence: `plants.*.scale` here if present, then the values set
+on the controller's serial console (`cal p1 zero`, `cal p1 span 5000`), then the firmware's site
+config.
+
 A plant whose `target_g` or `pump_ml_per_s` is `null` is never watered (not measured yet), and
 neither is one with `"enabled": false`.
 
@@ -160,6 +170,10 @@ rejection. Settings are stored in flash, so a reboot with no PC keeps watering.
 { "id": 551, "kind": "dose", "target": "p1", "ml": 50, "issued_at": "2026-11-29T14:05:00Z" }
 { "id": 552, "kind": "reset_alarm", "target": "p2", "code": "no_weight_gain", "issued_at": "..." }
 ```
+
+`cmd/result` is sent when the controller accepts or refuses the command, not when the watering
+ends (that is the `watering_end` event): a dose with several pulses takes longer than the 120 s the
+website waits for a result.
 
 The controller ignores any `cmd` whose `issued_at` is more than 120 s old (so a PC that was
 offline never doses late), and every dose still obeys `max_dose_ml`, the daily cap and the
