@@ -38,9 +38,13 @@ struct Event {
   std::string kind, target, data;  // data is a JSON object
 };
 
-// Relay channel per plant / timer group (docs/brief.md relay plan).
-int plantRelay(int plant);   // p1..p5 -> 1, 2, 5, 6, 7
-int timerRelay(int timer);   // em -> 3, l40 -> 4
+// Relay channel per plant / timer group. Default is the brief's relay plan (p1..p5 -> 1, 2, 5, 6, 7;
+// em -> 3, l40 -> 4); the firmware sets the real wiring from its site config at boot.
+int plantRelay(int plant);
+int timerRelay(int timer);
+// map: p1..p5 then em, l40. Rejected (returns false, keeps the old map) unless every entry is a
+// distinct channel 1-8.
+bool setRelayMap(const int (&map)[kPlants + kTimers]);
 
 class Controller {
  public:

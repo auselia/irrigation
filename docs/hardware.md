@@ -19,7 +19,7 @@ Module: ESP32-S3-WROOM-1U-N16R8 (16 MB flash, 8 MB octal PSRAM). Power 7-36 V or
 | RGB LED | GPIO38 (WS2812) |
 | Buzzer | GPIO46 |
 | BOOT button | GPIO0 |
-| Scales (analog) | GPIO1 = P1, GPIO2 = P2, GPIO3 = P3 (ADC, 12 bit, 11 dB) |
+| Scales (analog) | GPIO1 = jug (Matthias's P1), GPIO2 = P2 control, GPIO3 = P3 Hope (ADC, 12 bit, 11 dB) |
 | Free | GPIO21 |
 
 Notes for the firmware:

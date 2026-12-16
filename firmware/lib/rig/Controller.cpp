@@ -7,13 +7,19 @@
 
 namespace rig {
 
-int plantRelay(int plant) {
-  static const int ch[kPlants] = {1, 2, 5, 6, 7};
-  return (plant >= 0 && plant < kPlants) ? ch[plant] : 0;
-}
-int timerRelay(int timer) {
-  static const int ch[kTimers] = {3, 4};
-  return (timer >= 0 && timer < kTimers) ? ch[timer] : 0;
+static int relay_map[kPlants + kTimers] = {1, 2, 5, 6, 7, 3, 4};
+
+int plantRelay(int plant) { return (plant >= 0 && plant < kPlants) ? relay_map[plant] : 0; }
+int timerRelay(int timer) { return (timer >= 0 && timer < kTimers) ? relay_map[kPlants + timer] : 0; }
+
+bool setRelayMap(const int (&map)[kPlants + kTimers]) {
+  bool used[9] = {};
+  for (int ch : map) {
+    if (ch < 1 || ch > 8 || used[ch]) return false;
+    used[ch] = true;
+  }
+  for (int i = 0; i < kPlants + kTimers; i++) relay_map[i] = map[i];
+  return true;
 }
 
 namespace {

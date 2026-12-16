@@ -4,8 +4,8 @@ bus: { baud: 9600, parity: N, stop_bits: 1 }
 
 devices:
   air:     { address: 1, type: xy_md02 }
-  soil_p1: { address: 2, type: thc_s, plant: p1 }   # VERIFY which probe sits in which pot
-  soil_p2: { address: 3, type: thc_s, plant: p2 }
+  soil_p2: { address: 2, type: thc_s, plant: p2 }   # control
+  soil_p3: { address: 3, type: thc_s, plant: p3 }   # Hope (drought)
 
 types:
   xy_md02:              # VERIFY registers against the real sensor
@@ -20,13 +20,16 @@ types:
 
 # Scales are not on the bus: each has an analog output on the board's ADC header (GPIO1-3).
 # Calibration lives in firmware/include/site_config.h (and the serial console).
+# Names follow Matthias's scales: P1 weighs the water jug, P2 is the control plant, P3 is Hope
+# (drought). There is no plant "p1".
 scales:
-  p1: { gpio: 1 }
-  p2: { gpio: 2 }
-  p3: { gpio: 3 }       # third scale: plant P3 or the jug? (to confirm)
+  jug: { gpio: 1 }
+  p2:  { gpio: 2 }      # control
+  p3:  { gpio: 3 }      # Hope, drought
 
 relays:   # COM = +12 V, NO = pump +, pump - = GND. One pump on at a time (3 A supply).
-  1: p1
+          # CONFIRM against the wiring; the firmware's RELAY_MAP (site_config.h) must match.
+  1: p1 (unused: P1 is the jug)
   2: p2
   3: em
   4: l40

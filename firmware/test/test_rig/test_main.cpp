@@ -284,6 +284,19 @@ void test_new_settings_abort_running_watering() {
   TEST_ASSERT_TRUE(Sim::hasEvent(sim.events(), "watering_end", "p1", "aborted"));
 }
 
+void test_relay_map_validation() {
+  const int dup[kPlants + kTimers] = {1, 1, 5, 6, 7, 3, 4};
+  const int out_of_range[kPlants + kTimers] = {1, 2, 5, 6, 9, 3, 4};
+  TEST_ASSERT_FALSE(setRelayMap(dup));
+  TEST_ASSERT_FALSE(setRelayMap(out_of_range));
+  TEST_ASSERT_EQUAL(1, plantRelay(0));
+  const int swapped[kPlants + kTimers] = {8, 1, 2, 6, 7, 3, 4};
+  TEST_ASSERT_TRUE(setRelayMap(swapped));
+  TEST_ASSERT_EQUAL(1, plantRelay(1));
+  const int back[kPlants + kTimers] = {1, 2, 5, 6, 7, 3, 4};
+  TEST_ASSERT_TRUE(setRelayMap(back));
+}
+
 // ---------------- scale ----------------
 
 void test_scale_filter() {
@@ -314,6 +327,7 @@ int main(int, char**) {
   RUN_TEST(test_relay_fault_stops_everything);
   RUN_TEST(test_state_survives_reboot);
   RUN_TEST(test_new_settings_abort_running_watering);
+  RUN_TEST(test_relay_map_validation);
   RUN_TEST(test_scale_filter);
   return UNITY_END();
 }

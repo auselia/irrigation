@@ -381,6 +381,9 @@ void setup() {
   delay(200);
   Serial.printf("\nAuselia controller %s, relays %s\n", kFirmware, relays_ok ? "off" : "NOT ANSWERING");
 
+  static const int relay_map[rig::kPlants + rig::kTimers] = RELAY_MAP;
+  if (!rig::setRelayMap(relay_map)) Serial.println("RELAY_MAP in site_config.h is invalid: using the default plan");
+
   snprintf(boot_id, sizeof boot_id, "%08lx", (unsigned long)esp_random());
   prefs.begin("rig", false);
 
@@ -395,6 +398,10 @@ void setup() {
       cal_gpm[i] = pair[1];
     }
   }
+
+  for (int i = 0; i < kNumScales; i++)
+    Serial.printf("scale GPIO%d = %s: zero %.1f mV, %.3f g/mV\n", kScales[i].pin, kScales[i].target, cal_zero[i], cal_gpm[i]);
+  for (int p = 0; p < rig::kPlants; p++) Serial.printf("%s pump on relay CH%d\n", rig::plantId(p), rig::plantRelay(p));
 
   // Time from the RTC until NTP answers.
   time_t t;
