@@ -4,6 +4,7 @@
 #include <cstring>
 #include <string>
 
+#include "civil_time.h"
 #include "controller.h"
 #include "scale.h"
 #include "settings.h"
@@ -354,6 +355,21 @@ void test_timed_plant_blocked_by_jug_low() {
   TEST_ASSERT_EQUAL(0, sim.relay_seconds[2]);
 }
 
+void test_civil_time() {
+  // Expected values from Python's datetime.
+  TEST_ASSERT_EQUAL_INT64(0, daysFromCivil(1970, 1, 1));
+  TEST_ASSERT_EQUAL_INT64(11016, daysFromCivil(2000, 2, 29));
+  TEST_ASSERT_EQUAL_INT64(11017, daysFromCivil(2000, 3, 1));
+  TEST_ASSERT_EQUAL_INT64(20809, daysFromCivil(2026, 12, 22));
+  TEST_ASSERT_EQUAL_INT64(20819, daysFromCivil(2027, 1, 1));
+  TEST_ASSERT_EQUAL_INT64(1795961100, parseIso8601("2026-11-29T14:05:00Z"));
+  TEST_ASSERT_EQUAL_INT64(1795961100, parseIso8601("2026-11-29T14:05:00.123+00:00"));
+  TEST_ASSERT_EQUAL_INT64(1795961100, parseIso8601("2026-11-29T11:05:00-03:00"));
+  TEST_ASSERT_EQUAL_INT64(1795961100, parseIso8601("2026-11-29T14:05:00"));
+  TEST_ASSERT_EQUAL_INT64(0, parseIso8601("yesterday"));
+  TEST_ASSERT_EQUAL_INT64(0, parseIso8601(nullptr));
+}
+
 // ---------------- scale ----------------
 
 void test_scale_filter() {
@@ -385,6 +401,7 @@ int main(int, char**) {
   RUN_TEST(test_state_survives_reboot);
   RUN_TEST(test_new_settings_abort_running_watering);
   RUN_TEST(test_relay_map_validation);
+  RUN_TEST(test_civil_time);
   RUN_TEST(test_timed_plants_and_groups_in_turn);
   RUN_TEST(test_timed_plant_blocked_by_jug_low);
   RUN_TEST(test_scale_filter);

@@ -4,6 +4,7 @@
 #include <Wire.h>
 
 #include "board.h"
+#include "civil_time.h"
 
 namespace rtc {
 namespace {
@@ -27,15 +28,8 @@ bool read(time_t& utc) {
   t.tm_mon = bcd2bin(r[5] & 0x1F) - 1;
   t.tm_year = bcd2bin(r[6]) + 100;
   if (t.tm_year + 1900 < 2026) return false;  // never set
-  // The chip holds UTC; timegm is not in newlib, so convert by hand (days from civil).
-  int y = t.tm_year + 1900, m = t.tm_mon + 1, d = t.tm_mday;
-  y -= m <= 2;
-  int era = (y >= 0 ? y : y - 399) / 400;
-  unsigned yoe = (unsigned)(y - era * 400);
-  unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
-  unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-  long days = era * 146097L + (long)doe - 719468L;
-  utc = (time_t)days * 86400 + t.tm_hour * 3600 + t.tm_min * 60 + t.tm_sec;
+  // The chip holds UTC.
+  utc = (time_t)rig::utcSeconds(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec);
   return true;
 }
 

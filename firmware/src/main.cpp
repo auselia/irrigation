@@ -18,6 +18,7 @@
 #include <mutex>
 #include "board.h"
 
+#include "civil_time.h"
 #include "controller.h"
 #include "scale.h"
 #include "settings.h"
@@ -88,24 +89,6 @@ static std::string isoUtc(time_t t) {
   return buf;
 }
 
-// "2026-11-29T14:05:00.123+00:00" / "...Z" -> UTC seconds, or 0.
-static int64_t parseIso(const char* s) {
-  int Y, M, D, h, m, sec;
-  if (!s || sscanf(s, "%4d-%2d-%2dT%2d:%2d:%2d", &Y, &M, &D, &h, &m, &sec) != 6) return 0;
-  int y = Y - (M <= 2);
-  int era = (y >= 0 ? y : y - 399) / 400;
-  unsigned yoe = (unsigned)(y - era * 400);
-  unsigned doy = (153 * (M + (M > 2 ? -3 : 9)) + 2) / 5 + D - 1;
-  long days = era * 146097L + (long)(yoe * 365 + yoe / 4 - yoe / 100 + doy) - 719468L;
-  int64_t t = (int64_t)days * 86400 + h * 3600 + m * 60 + sec;
-  const char* tz = strpbrk(s + 19, "+-Z");
-  if (tz && *tz != 'Z') {
-    int oh = 0, om = 0;
-    sscanf(tz + 1, "%2d:%2d", &oh, &om);
-    t -= (*tz == '+' ? 1 : -1) * (oh * 3600 + om * 60);
-  }
-  return t;
-}
 
 static rig::ClockInfo clockInfo() {
   rig::ClockInfo c;
@@ -265,7 +248,7 @@ static void onCommand(const std::string& payload) {
   res["id"] = d["id"];
   std::string kind = d["kind"] | "", target = d["target"] | "", err;
   if (kind == "dose") {
-    err = ctl.dose(target, d["ml"] | 0.0f, parseIso(d["issued_at"] | ""), clockInfo());
+    err = ctl.dose(target, d["ml"] | 0.0f, rig::parseIso8601(d["issued_at"] | ""), clockInfo());
   } else if (kind == "reset_alarm") {
     err = ctl.resetAlarm(target, d["code"] | "");
   } else {
