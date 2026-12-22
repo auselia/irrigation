@@ -1,2 +1,2 @@
-include/site_config.h
+include/secrets.h
 .pio/

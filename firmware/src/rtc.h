@@ -1,5 +1,5 @@
-// PCF85063 real-time clock (I2C 0x51, shared bus with the relay expander). Holds UTC so the
-// controller knows the time after a reboot without network.
+// Reads and sets the PCF85063 real-time clock. It holds UTC, so the time survives a reboot with no network.
+// Author: Nicolás Villegas Castillo - Universidad de los Andes
 #pragma once
 #include <ctime>
 

@@ -1,6 +1,5 @@
-// Scale signal: raw reading (ADC millivolts today) -> grams, filtered, with a stability flag.
-// Calibration is linear: grams = (raw - zero_raw) * g_per_count. It lives in the firmware
-// config / settings, never in a module's own tare, so a reboot can't move the zero.
+// Turns raw scale readings (ADC millivolts) into a filtered weight in grams, with a stable flag.
+// Author: Nicolás Villegas Castillo - Universidad de los Andes
 #pragma once
 #include <algorithm>
 #include <cstdint>
@@ -8,6 +7,8 @@
 
 namespace rig {
 
+// The calibration is linear: grams = (raw - zero_raw) * g_per_count. The firmware keeps it in its own
+// configuration and never uses a module tare, so a reboot cannot move the zero.
 class ScaleFilter {
  public:
   static constexpr int kWindow = 10;

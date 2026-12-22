@@ -1,5 +1,5 @@
-// Watering settings (docs/CONTRACT.md 1.4): parsed and checked against the hard limits that
-// are compiled into the firmware. A document is accepted whole or rejected whole.
+// Parses the watering settings (docs/CONTRACT.md 1.4) and checks them against the hard limits below.
+// Author: Nicolás Villegas Castillo - Universidad de los Andes
 #pragma once
 #include <cmath>
 #include <cstdint>
@@ -83,8 +83,8 @@ struct Settings {
   Safety safety;
 };
 
-// Parses and validates. On success fills `out` and returns true; otherwise leaves `out`
-// untouched and lists every problem in `errors`.
+// Accepts or rejects the whole document. On success it fills out and returns true. Otherwise it does
+// not change out, and errors lists every problem.
 bool parseSettings(const char* json, size_t len, Settings& out, std::vector<std::string>& errors);
 
 // "06:30" -> 390, or -1.

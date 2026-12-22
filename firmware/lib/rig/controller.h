@@ -1,22 +1,11 @@
-// The watering brain. Pure C++: no hardware, no clock of its own, so it runs the same in the
-// unit tests on a computer as on the ESP32. The firmware feeds it readings and the time every
-// tick, asks which relay should be on, and publishes the events it produces.
-//
-// Safety rules enforced here (docs/brief.md section 4, docs/CONTRACT.md 1.3/1.4):
-//   - at most one relay on at a time; every pulse capped at safety.max_pulse_s
-//   - weighed plants are dosed in pulses, re-weighed after settling, never above max_dose_ml
-//     per watering or max_daily_ml per local day
-//   - no weight gain while pumping -> stop, alarm no_weight_gain, plant locked until reset
-//   - stale or missing scale data -> no watering for that plant (stale_data, clears itself)
-//   - jug below safety.jug_low_g -> no pumping from the jug (jug_low, clears itself)
-//   - a plant without target_g or pump_ml_per_s, or disabled, is never watered automatically
-//   - remote doses older than 120 s, or without a synced clock, are refused
+// The watering logic. Plain C++ with no hardware and no clock, so the unit tests run it on a computer.
+// Author: Nicolás Villegas Castillo - Universidad de los Andes
 #pragma once
 #include <cstdint>
 #include <string>
 #include <vector>
 
-#include "Settings.h"
+#include "settings.h"
 
 namespace rig {
 
@@ -38,14 +27,25 @@ struct Event {
   std::string kind, target, data;  // data is a JSON object
 };
 
-// Relay channel per plant / timer group. Default is the brief's relay plan (p1..p5 -> 1, 2, 5, 6, 7;
-// em -> 3, l40 -> 4); the firmware sets the real wiring from its site config at boot.
+// Relay channel of each plant and timer group. The firmware sets the wiring from site_config.h at boot.
+// Before that, the map is the brief's plan: p1-p5 on 1, 2, 5, 6, 7, em on 3, l40 on 4.
 int plantRelay(int plant);
 int timerRelay(int timer);
-// map: p1..p5 then em, l40. Rejected (returns false, keeps the old map) unless every entry is a
-// distinct channel 1-8.
+// map: p1-p5, then em and l40. Returns false and keeps the old map unless each entry is a different channel 1-8.
 bool setRelayMap(const int (&map)[kPlants + kTimers]);
 
+// Each tick, the firmware gives the controller the readings and the time. Then it asks which relay
+// must be on and publishes the events. The safety rules (docs/brief.md section 4):
+//   - At most one relay is on. No pulse is longer than safety.max_pulse_s.
+//   - A weighed plant gets pulses. It is weighed again after it settles. It never gets more than
+//     max_dose_ml for one watering or max_daily_ml for one local day.
+//   - If the weight does not increase while the pump runs, the pump stops and the plant locks
+//     (no_weight_gain) until a person resets it.
+//   - Stale scale data stops the watering of that plant (stale_data clears itself).
+//   - A low jug stops the pumps (jug_low clears itself).
+//   - A disabled plant gets no water. A plant with no target_g or pump_ml_per_s gets water only
+//     from its timer_s.
+//   - The controller refuses a remote dose that is older than 120 s or that comes before the clock is set.
 class Controller {
  public:
   static constexpr uint64_t kDeficitCooldownMs = 20 * 60 * 1000;  // after a watering ends

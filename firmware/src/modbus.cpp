@@ -1,6 +1,10 @@
+// A small Modbus RTU master on the RS485 port. See modbus.h.
+// Author: Nicolás Villegas Castillo - Universidad de los Andes, after Matthias Ruhe's Sensores.cpp
 #include "modbus.h"
 
 #include <Arduino.h>
+
+#include "board.h"
 
 namespace modbus {
 namespace {
@@ -17,7 +21,7 @@ uint16_t crc(const uint8_t* buf, int len) {
   return c;
 }
 
-void begin(uint32_t baud) { port.begin(baud, SERIAL_8N1, 18, 17); }
+void begin(uint32_t baud) { port.begin(baud, SERIAL_8N1, board::kRs485Rx, board::kRs485Tx); }
 
 bool read(uint8_t addr, uint8_t fn, uint16_t start, uint16_t count, uint16_t* out, uint32_t timeout_ms) {
   uint8_t req[8] = {addr, fn, (uint8_t)(start >> 8), (uint8_t)start, (uint8_t)(count >> 8), (uint8_t)count};
@@ -29,7 +33,7 @@ bool read(uint8_t addr, uint8_t fn, uint16_t start, uint16_t count, uint16_t* ou
   port.flush();
 
   const int want = 5 + 2 * count;
-  uint8_t rx[64];
+  uint8_t rx[64] = {};
   int n = 0;
   uint32_t t0 = millis();
   while (n < want && millis() - t0 < timeout_ms) {

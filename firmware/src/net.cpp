@@ -1,3 +1,5 @@
+// Ethernet, Wi-Fi, NTP and MQTT to the lab PC. See net.h.
+// Author: Nicolás Villegas Castillo - Universidad de los Andes
 #include "net.h"
 
 #include <Arduino.h>
@@ -10,12 +12,12 @@
 
 #include <deque>
 #include <mutex>
+#include "board.h"
 
 #include "site_config.h"
 
 namespace net {
 namespace {
-constexpr int kCs = 16, kIrq = 12, kRst = 39, kSck = 15, kMiso = 14, kMosi = 13;
 constexpr size_t kMaxInbox = 16;
 
 esp_mqtt_client_handle_t client = nullptr;
@@ -35,8 +37,8 @@ void onNet(arduino_event_id_t event) {
     case ARDUINO_EVENT_ETH_STOP: eth_up = false; break;
     case ARDUINO_EVENT_WIFI_STA_GOT_IP:
       wifi_up = true;
-      // Internet (NTP fallback, later the direct website upload) leaves over Wi-Fi; the lab
-      // switch is a directly connected subnet, so the broker stays on Ethernet.
+      // Internet traffic (the second NTP server) goes over Wi-Fi. The lab switch is a directly
+      // connected subnet, so the broker stays on Ethernet.
       Network.setDefaultInterface(WiFi.STA);
       break;
     case ARDUINO_EVENT_WIFI_STA_DISCONNECTED:
@@ -56,7 +58,7 @@ void onMqtt(void*, esp_event_base_t, int32_t id, void* data) {
       break;
     case MQTT_EVENT_DISCONNECTED: mqtt_up = false; break;
     case MQTT_EVENT_DATA: {
-      // Large payloads arrive in pieces; the first piece carries the topic.
+      // A large payload comes in pieces. The first piece has the topic.
       if (e->current_data_offset == 0) {
         partial_topic.assign(e->topic, e->topic_len);
         partial_data.clear();
@@ -78,9 +80,15 @@ void onNtp(struct timeval*) { last_ntp = time(nullptr); }
 
 void begin() {
   Network.onEvent(onNet);
-  ETH.begin(ETH_PHY_W5500, 1, kCs, kIrq, kRst, SPI2_HOST, kSck, kMiso, kMosi);
+  ETH.begin(ETH_PHY_W5500, 1, board::kEthCs, board::kEthInt, board::kEthRst, SPI2_HOST, board::kEthSclk, board::kEthMiso,
+            board::kEthMosi);
 #ifdef STATIC_IP
-  ETH.config(IPAddress(STATIC_IP), IPAddress(STATIC_GATEWAY), IPAddress(STATIC_SUBNET), IPAddress(STATIC_DNS));
+  IPAddress ip, gateway, subnet, dns;
+  ip.fromString(STATIC_IP);
+  gateway.fromString(STATIC_GATEWAY);
+  subnet.fromString(STATIC_SUBNET);
+  dns.fromString(STATIC_DNS);
+  ETH.config(ip, gateway, subnet, dns);
 #endif
 
 #ifdef WIFI_SSID

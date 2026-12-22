@@ -1,11 +1,16 @@
+// Reads and sets the PCF85063 real-time clock. See rtc.h.
+// Author: Nicolás Villegas Castillo - Universidad de los Andes
 #include "rtc.h"
 
 #include <Arduino.h>
 #include <Wire.h>
 
+#include "board.h"
+#include "civil_time.h"
+
 namespace rtc {
 namespace {
-constexpr uint8_t kAddr = 0x51, kSeconds = 0x04;
+constexpr uint8_t kAddr = board::kRtcAddr, kSeconds = 0x04;
 uint8_t bcd2bin(uint8_t v) { return (v >> 4) * 10 + (v & 0x0F); }
 uint8_t bin2bcd(uint8_t v) { return (uint8_t)((v / 10) << 4 | (v % 10)); }
 }  // namespace
@@ -25,15 +30,8 @@ bool read(time_t& utc) {
   t.tm_mon = bcd2bin(r[5] & 0x1F) - 1;
   t.tm_year = bcd2bin(r[6]) + 100;
   if (t.tm_year + 1900 < 2026) return false;  // never set
-  // The chip holds UTC; timegm is not in newlib, so convert by hand (days from civil).
-  int y = t.tm_year + 1900, m = t.tm_mon + 1, d = t.tm_mday;
-  y -= m <= 2;
-  int era = (y >= 0 ? y : y - 399) / 400;
-  unsigned yoe = (unsigned)(y - era * 400);
-  unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
-  unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-  long days = era * 146097L + (long)doe - 719468L;
-  utc = (time_t)days * 86400 + t.tm_hour * 3600 + t.tm_min * 60 + t.tm_sec;
+  // The chip holds UTC.
+  utc = (time_t)rig::utcSeconds(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec);
   return true;
 }
 
