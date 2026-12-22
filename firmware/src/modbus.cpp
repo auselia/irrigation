@@ -31,7 +31,7 @@ bool read(uint8_t addr, uint8_t fn, uint16_t start, uint16_t count, uint16_t* ou
   port.flush();
 
   const int want = 5 + 2 * count;
-  uint8_t rx[64];
+  uint8_t rx[64] = {};
   int n = 0;
   uint32_t t0 = millis();
   while (n < want && millis() - t0 < timeout_ms) {
