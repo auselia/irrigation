@@ -1,5 +1,5 @@
-// Ethernet (W5500), MQTT to the lab PC's broker and NTP. MQTT runs in ESP-IDF's own client
-// task; incoming messages are queued here and handled by the main loop (net::poll).
+// Ethernet, Wi-Fi, NTP and MQTT to the lab PC. MQTT runs in its own task. net::poll gives the messages to the loop.
+// Author: Nicolás Villegas Castillo - Universidad de los Andes
 #pragma once
 #include <functional>
 #include <string>

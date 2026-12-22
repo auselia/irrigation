@@ -1,4 +1,6 @@
-// Unit tests for the watering logic. Run on this computer: pio test -e native
+// Unit tests of the watering logic, the settings parser, the scale filter and the date conversion.
+// Author: Nicolás Villegas Castillo - Universidad de los Andes
+// usage: make fw-test
 #include <unity.h>
 
 #include <cstring>
@@ -77,8 +79,6 @@ struct Sim {
   }
 };
 
-// ---------------- settings ----------------
-
 void test_settings_parse() {
   Settings s = settings();
   TEST_ASSERT_EQUAL(7, s.version);
@@ -112,8 +112,6 @@ void test_settings_reject_garbage() {
   errs.clear();
   TEST_ASSERT_FALSE(parseSettings(pulse, strlen(pulse), s, errs));
 }
-
-// ---------------- watering ----------------
 
 void test_deficit_waters_to_target_in_pulses() {
   Sim sim;  // p1 at 2000 g, target 2150, deficit 40 -> waters
@@ -369,8 +367,6 @@ void test_civil_time() {
   TEST_ASSERT_EQUAL_INT64(0, parseIso8601("yesterday"));
   TEST_ASSERT_EQUAL_INT64(0, parseIso8601(nullptr));
 }
-
-// ---------------- scale ----------------
 
 void test_scale_filter() {
   ScaleFilter f(15);

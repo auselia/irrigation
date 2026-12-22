@@ -1,13 +1,14 @@
-// The 8 relays sit behind a TCA9554 I/O expander (I2C 0x20 on SDA 42 / SCL 41), not on GPIOs.
-// The expander keeps its outputs through an ESP32 reset, so begin() must run first thing in
-// setup(): a pump that was on when the ESP crashed stays on until this writes it off.
+// Drives the 8 relays through the TCA9554 I/O expander (address in board.h).
+// Author: Nicolás Villegas Castillo - Universidad de los Andes, after Matthias Ruhe's Motores.cpp
 #pragma once
 #include <cstdint>
 
+// The expander keeps its outputs through an ESP32 reset. Call begin() first in setup(), because a pump
+// that was on when the ESP32 stopped stays on until begin() turns it off.
 namespace relays {
 bool begin();                  // all off, then pins as outputs. false = expander not answering
 bool set(int channel);         // 0 = all off, else exactly that one channel (1..8) on
-bool verify();                 // read back and re-assert; false = I2C failure
+bool verify();                 // reads back and writes again if wrong. false = I2C failure
 uint8_t state();               // bit 0 = CH1
 bool ok();
 }  // namespace relays

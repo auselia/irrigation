@@ -1,9 +1,13 @@
+// The watering logic: settings, commands, the queue and the watering jobs. See controller.h.
+// Author: Nicolás Villegas Castillo - Universidad de los Andes
 #include "controller.h"
 
 #include <ArduinoJson.h>
 
 #include <algorithm>
 #include <cmath>
+
+#include "controller_util.h"
 
 namespace rig {
 
@@ -22,13 +26,9 @@ bool setRelayMap(const int (&map)[kPlants + kTimers]) {
   return true;
 }
 
+
 namespace {
-std::string json(const JsonDocument& d) {
-  std::string out;
-  serializeJson(d, out);
-  return out;
-}
-float round1(float x) { return std::round(x * 10.0f) / 10.0f; }
+// A reading is fresh when it is valid and newer than stale_s.
 bool fresh(const Reading& r, uint64_t now, float stale_s) {
   return r.valid && now >= r.at_ms && (now - r.at_ms) <= (uint64_t)(stale_s * 1000.0f);
 }
@@ -38,68 +38,6 @@ Controller::Controller() {
   for (auto& row : fired_) for (auto& d : row) d = -1;
 }
 
-// ---------------- alarms and events ----------------
-
-void Controller::emit(const std::string& kind, const std::string& target, const std::string& data) {
-  events_.push_back({kind, target, data.empty() ? "{}" : data});
-}
-
-bool Controller::has(const std::string& target, const std::string& code) const {
-  for (const auto& a : alarms_) if (a.target == target && a.code == code) return true;
-  return false;
-}
-
-void Controller::raise(const std::string& target, const std::string& code, const std::string& message) {
-  if (has(target, code)) return;
-  alarms_.push_back({target, code});
-  JsonDocument d;
-  d["code"] = code;
-  d["message"] = message;
-  emit("alarm", target, json(d));
-}
-
-void Controller::clear(const std::string& target, const std::string& code) {
-  auto it = std::find_if(alarms_.begin(), alarms_.end(),
-                         [&](const Alarm& a) { return a.target == target && a.code == code; });
-  if (it == alarms_.end()) return;
-  alarms_.erase(it);
-  JsonDocument d;
-  d["code"] = code;
-  emit("alarm_clear", target, json(d));
-}
-
-bool Controller::plantLocked(int i) const {
-  const std::string id = plantId(i);
-  return has(id, "stale_data") || has(id, "no_weight_gain") || has(id, "pump_overrun") || jugLow();
-}
-
-// A plant watered by time doesn't need its scale, so a stale scale doesn't block it.
-bool Controller::timedLocked(int i) const {
-  const std::string id = plantId(i);
-  return has(id, "pump_overrun") || jugLow();
-}
-
-std::vector<std::string> Controller::lockouts() const {
-  std::vector<std::string> out;
-  for (int i = 0; i < kPlants; i++)
-    if (s_.plants[i].present && (s_.plants[i].timed() ? timedLocked(i) : plantLocked(i))) out.push_back(plantId(i));
-  for (int i = 0; i < kTimers; i++)
-    if (s_.timers[i].present && (jugLow() || has(timerId(i), "pump_overrun"))) out.push_back(timerId(i));
-  return out;
-}
-
-std::vector<std::pair<std::string, std::string>> Controller::activeAlarms() const {
-  std::vector<std::pair<std::string, std::string>> out;
-  for (const auto& a : alarms_) out.push_back({a.target, a.code});
-  return out;
-}
-
-std::vector<Event> Controller::takeEvents() {
-  std::vector<Event> out;
-  out.swap(events_);
-  return out;
-}
-
 float Controller::deliveredToday(const std::string& target) const {
   int p = plantIndex(target);
   if (p >= 0) return daily_[p];
@@ -107,7 +45,6 @@ float Controller::deliveredToday(const std::string& target) const {
   return t >= 0 ? daily_[kPlants + t] : 0;
 }
 
-// ---------------- settings ----------------
 
 void Controller::apply(const Settings& s, uint64_t now_ms) {
   if (job_.kind != Job::None) finish(now_ms, "aborted");
@@ -135,7 +72,6 @@ void Controller::hardwareFault(bool failed, uint64_t now_ms) {
   if (failed) relay_ = 0;
 }
 
-// ---------------- commands ----------------
 
 std::string Controller::dose(const std::string& plant, float ml, int64_t issued_utc_s, const ClockInfo& clk) {
   if (!clk.known) return "clock_not_synced";
@@ -154,14 +90,13 @@ std::string Controller::dose(const std::string& plant, float ml, int64_t issued_
 }
 
 std::string Controller::resetAlarm(const std::string& target, const std::string& code) {
-  // Only latched alarms can be reset by a person; the others clear when the cause is gone.
-  if (code != "no_weight_gain" && code != "pump_overrun") return "not_resettable";
+  // A person can reset only a latched alarm. The other alarms clear when their cause goes away.
+  if (!latched(code)) return "not_resettable";
   if (!has(target, code)) return "not_active";
   clear(target, code);
   return "";
 }
 
-// ---------------- queue ----------------
 
 bool Controller::queued(Request::Kind k, int idx) const {
   for (const auto& r : queue_) if (r.kind == k && r.idx == idx) return true;
@@ -176,7 +111,6 @@ void Controller::enqueue(const Request& r) {
   queue_.push_back(r);
 }
 
-// ---------------- the tick ----------------
 
 void Controller::tick(uint64_t now, const ClockInfo& clk, const Reading plants[kPlants], const Reading& jug) {
   // New local day: daily totals and daily_cap alarms start over.
@@ -495,48 +429,6 @@ void Controller::finish(uint64_t now, const char* stop) {
     emit("watering_end", timerId(job_.idx), json(d));
   }
   job_ = Job();
-}
-
-// ---------------- persistence ----------------
-
-std::string Controller::saveState() const {
-  JsonDocument d;
-  d["day"] = day_;
-  JsonArray daily = d["daily"].to<JsonArray>();
-  for (float v : daily_) daily.add(round1(v));
-  JsonArray fired = d["fired"].to<JsonArray>();
-  for (const auto& row : fired_) {
-    JsonArray r = fired.add<JsonArray>();
-    for (int32_t v : row) r.add(v);
-  }
-  JsonArray latched = d["latched"].to<JsonArray>();
-  for (const auto& a : alarms_) {
-    if (a.code != "no_weight_gain" && a.code != "pump_overrun") continue;
-    JsonObject o = latched.add<JsonObject>();
-    o["t"] = a.target;
-    o["c"] = a.code;
-  }
-  return json(d);
-}
-
-void Controller::loadState(const std::string& text) {
-  JsonDocument d;
-  if (deserializeJson(d, text)) return;
-  day_ = d["day"] | -1;
-  int i = 0;
-  for (JsonVariant v : d["daily"].as<JsonArray>()) if (i < kPlants + kTimers) daily_[i++] = v | 0.0f;
-  i = 0;
-  for (JsonVariant row : d["fired"].as<JsonArray>()) {
-    if (i >= kPlants + kTimers) break;
-    int j = 0;
-    for (JsonVariant v : row.as<JsonArray>()) if (j < kMaxTimes) fired_[i][j++] = v | -1;
-    i++;
-  }
-  // Latched alarms come back silently (they were already reported before the reboot).
-  for (JsonVariant a : d["latched"].as<JsonArray>()) {
-    std::string t = a["t"] | "", c = a["c"] | "";
-    if (!t.empty() && !c.empty() && !has(t, c)) alarms_.push_back({t, c});
-  }
 }
 
 }  // namespace rig

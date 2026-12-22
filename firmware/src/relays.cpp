@@ -1,3 +1,5 @@
+// Drives the 8 relays through the TCA9554 I/O expander. See relays.h.
+// Author: Nicolás Villegas Castillo - Universidad de los Andes, after Matthias Ruhe's Motores.cpp
 #include "relays.h"
 
 #include <Arduino.h>

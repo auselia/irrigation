@@ -1,3 +1,5 @@
+// Reads and sets the PCF85063 real-time clock. See rtc.h.
+// Author: Nicolás Villegas Castillo - Universidad de los Andes
 #include "rtc.h"
 
 #include <Arduino.h>

@@ -1,3 +1,5 @@
+// Parses the watering settings and checks the hard limits. See settings.h.
+// Author: Nicolás Villegas Castillo - Universidad de los Andes
 #include "settings.h"
 
 #include <ArduinoJson.h>
@@ -38,8 +40,8 @@ std::string fmt(const char* f, const char* a, float lo, float hi) {
   return buf;
 }
 
-// Reads a number in [lo, hi]. `optional` allows null/missing (-> NAN). Missing required
-// fields keep `fallback` (the contract always sends them; defaults only matter for tests).
+// Reads a number in [lo, hi]. With optional, null or missing gives NAN. A missing required field keeps
+// fallback. The website always sends every field, so the fallbacks matter only in the tests.
 float num(JsonVariantConst v, const char* where, float lo, float hi, bool optional, float fallback,
           std::vector<std::string>& errors) {
   if (v.isNull()) {

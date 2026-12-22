@@ -1,5 +1,5 @@
-// Minimal Modbus RTU master on the board's RS485 port (UART1, TX 17, RX 18, automatic
-// direction). One transaction at a time, called only from the sensor task.
+// A small Modbus RTU master on the RS485 port (pins in board.h). Only the sensor task calls it.
+// Author: Nicolás Villegas Castillo - Universidad de los Andes, after Matthias Ruhe's Sensores.cpp
 #pragma once
 #include <cstdint>
 

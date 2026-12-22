@@ -1,3 +1,5 @@
+// A small Modbus RTU master on the RS485 port. See modbus.h.
+// Author: Nicolás Villegas Castillo - Universidad de los Andes, after Matthias Ruhe's Sensores.cpp
 #include "modbus.h"
 
 #include <Arduino.h>

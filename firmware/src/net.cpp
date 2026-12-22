@@ -1,3 +1,5 @@
+// Ethernet, Wi-Fi, NTP and MQTT to the lab PC. See net.h.
+// Author: Nicolás Villegas Castillo - Universidad de los Andes
 #include "net.h"
 
 #include <Arduino.h>
@@ -35,8 +37,8 @@ void onNet(arduino_event_id_t event) {
     case ARDUINO_EVENT_ETH_STOP: eth_up = false; break;
     case ARDUINO_EVENT_WIFI_STA_GOT_IP:
       wifi_up = true;
-      // Internet (NTP fallback, later the direct website upload) leaves over Wi-Fi; the lab
-      // switch is a directly connected subnet, so the broker stays on Ethernet.
+      // Internet traffic (the second NTP server) goes over Wi-Fi. The lab switch is a directly
+      // connected subnet, so the broker stays on Ethernet.
       Network.setDefaultInterface(WiFi.STA);
       break;
     case ARDUINO_EVENT_WIFI_STA_DISCONNECTED:
@@ -56,7 +58,7 @@ void onMqtt(void*, esp_event_base_t, int32_t id, void* data) {
       break;
     case MQTT_EVENT_DISCONNECTED: mqtt_up = false; break;
     case MQTT_EVENT_DATA: {
-      // Large payloads arrive in pieces; the first piece carries the topic.
+      // A large payload comes in pieces. The first piece has the topic.
       if (e->current_data_offset == 0) {
         partial_topic.assign(e->topic, e->topic_len);
         partial_data.clear();
