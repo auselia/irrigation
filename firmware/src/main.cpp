@@ -16,6 +16,7 @@
 
 #include <cmath>
 #include <mutex>
+#include "board.h"
 
 #include "controller.h"
 #include "scale.h"
@@ -449,7 +450,7 @@ static void console() {
 
 void setup() {
   // Relays first: the expander keeps its outputs through an ESP32 reset.
-  Wire.begin(42, 41, 100000);
+  Wire.begin(board::kI2cSda, board::kI2cScl, board::kI2cHz);
   bool relays_ok = relays::begin();
 
   Serial.begin(115200);

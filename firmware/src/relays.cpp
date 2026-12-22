@@ -3,9 +3,11 @@
 #include <Arduino.h>
 #include <Wire.h>
 
+#include "board.h"
+
 namespace relays {
 namespace {
-constexpr uint8_t kAddr = 0x20, kInput = 0x00, kOutput = 0x01, kConfig = 0x03;
+constexpr uint8_t kAddr = board::kRelayExpanderAddr, kOutput = 0x01, kConfig = 0x03;
 uint8_t want = 0;
 bool good = false;
 

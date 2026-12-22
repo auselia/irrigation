@@ -3,9 +3,11 @@
 #include <Arduino.h>
 #include <Wire.h>
 
+#include "board.h"
+
 namespace rtc {
 namespace {
-constexpr uint8_t kAddr = 0x51, kSeconds = 0x04;
+constexpr uint8_t kAddr = board::kRtcAddr, kSeconds = 0x04;
 uint8_t bcd2bin(uint8_t v) { return (v >> 4) * 10 + (v & 0x0F); }
 uint8_t bin2bcd(uint8_t v) { return (uint8_t)((v / 10) << 4 | (v % 10)); }
 }  // namespace

@@ -10,12 +10,12 @@
 
 #include <deque>
 #include <mutex>
+#include "board.h"
 
 #include "site_config.h"
 
 namespace net {
 namespace {
-constexpr int kCs = 16, kIrq = 12, kRst = 39, kSck = 15, kMiso = 14, kMosi = 13;
 constexpr size_t kMaxInbox = 16;
 
 esp_mqtt_client_handle_t client = nullptr;
@@ -78,7 +78,8 @@ void onNtp(struct timeval*) { last_ntp = time(nullptr); }
 
 void begin() {
   Network.onEvent(onNet);
-  ETH.begin(ETH_PHY_W5500, 1, kCs, kIrq, kRst, SPI2_HOST, kSck, kMiso, kMosi);
+  ETH.begin(ETH_PHY_W5500, 1, board::kEthCs, board::kEthInt, board::kEthRst, SPI2_HOST, board::kEthSclk, board::kEthMiso,
+            board::kEthMosi);
 #ifdef STATIC_IP
   ETH.config(IPAddress(STATIC_IP), IPAddress(STATIC_GATEWAY), IPAddress(STATIC_SUBNET), IPAddress(STATIC_DNS));
 #endif
