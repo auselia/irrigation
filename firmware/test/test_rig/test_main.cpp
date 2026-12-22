@@ -4,9 +4,9 @@
 #include <cstring>
 #include <string>
 
-#include "Controller.h"
-#include "Scale.h"
-#include "Settings.h"
+#include "controller.h"
+#include "scale.h"
+#include "settings.h"
 
 using namespace rig;
 

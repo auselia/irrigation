@@ -17,9 +17,9 @@
 #include <cmath>
 #include <mutex>
 
-#include "Controller.h"
-#include "Scale.h"
-#include "Settings.h"
+#include "controller.h"
+#include "scale.h"
+#include "settings.h"
 #include "modbus.h"
 #include "net.h"
 #include "relays.h"

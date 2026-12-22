@@ -16,7 +16,7 @@
 #include <string>
 #include <vector>
 
-#include "Settings.h"
+#include "settings.h"
 
 namespace rig {
 
