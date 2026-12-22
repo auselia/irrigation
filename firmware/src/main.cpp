@@ -29,32 +29,54 @@
 #include "site_config.h"
 
 static const char* kFirmware = "0.1.0";
-#ifndef JUG_LEVEL_CHECK
-#define JUG_LEVEL_CHECK 1
-#endif
-#ifndef SCALE_SAMPLES
-#define SCALE_SAMPLES 1024
-#endif
 static constexpr time_t kValidAfter = 1767225600;  // 2026-01-01: anything earlier means no clock yet
 
 struct ScaleCfg {
   int pin;
   const char* target;
-  float zero_mv;
+  float zero_mv;   // grams = (mV - zero_mv) * g_per_mv
   float g_per_mv;
 };
+// Converts Matthias's calibration (kg = (V - V0) / slope) to the firmware's form.
+static constexpr ScaleCfg scale(int pin, const char* target, double v0_volts, double slope_v_per_kg) {
+  return {pin, target, float(v0_volts) * 1000.0f, 1.0f / float(slope_v_per_kg)};
+}
+static const ScaleCfg kScales[] = {
+#ifdef SCALE1_GPIO
+    scale(SCALE1_GPIO, SCALE1_TARGET, SCALE1_V0, SCALE1_SLOPE),
+#endif
+#ifdef SCALE2_GPIO
+    scale(SCALE2_GPIO, SCALE2_TARGET, SCALE2_V0, SCALE2_SLOPE),
+#endif
+#ifdef SCALE3_GPIO
+    scale(SCALE3_GPIO, SCALE3_TARGET, SCALE3_V0, SCALE3_SLOPE),
+#endif
+#ifdef SCALE4_GPIO
+    scale(SCALE4_GPIO, SCALE4_TARGET, SCALE4_V0, SCALE4_SLOPE),
+#endif
+};
+
 struct SoilCfg {
   uint8_t addr;
   const char* plant;
 };
-static const ScaleCfg kScales[] = SCALES;
-static const SoilCfg kSoil[] = SOIL_PROBES;
+static const SoilCfg kSoil[] = {
+#ifdef SOIL1_ADDRESS
+    {SOIL1_ADDRESS, SOIL1_PLANT},
+#endif
+#ifdef SOIL2_ADDRESS
+    {SOIL2_ADDRESS, SOIL2_PLANT},
+#endif
+#ifdef SOIL3_ADDRESS
+    {SOIL3_ADDRESS, SOIL3_PLANT},
+#endif
+};
 static constexpr int kNumScales = sizeof(kScales) / sizeof(kScales[0]);
 static constexpr int kNumSoil = sizeof(kSoil) / sizeof(kSoil[0]);
 
 // ---------------- shared sensor state ----------------
 struct ScaleState {
-  rig::ScaleFilter filter{SCALE_STABLE_BAND_G};
+  rig::ScaleFilter filter{float(SCALE_STABLE_BAND_G)};
   bool ok = false;
   float last_mv = 0;
 };
@@ -268,10 +290,10 @@ static void sensorTask(void*) {
   for (;;) {
     for (int i = 0; i < kNumScales; i++) {
       // The ESP32 ADC is noisy (about 20 mV per sample here): average many samples per reading.
-      // Spread over exactly 200 ms = 10 cycles of 50 Hz mains, so hum averages out.
+      // Average over SCALE_AVERAGE_MS, a whole number of mains cycles, so hum cancels.
       uint32_t sum = 0, n = 0;
       uint64_t start = esp_timer_get_time();
-      while (esp_timer_get_time() - start < 200000) {
+      while (esp_timer_get_time() - start < SCALE_AVERAGE_MS * 1000) {
         sum += analogReadMilliVolts(kScales[i].pin);
         n++;
         delayMicroseconds(50);
@@ -440,8 +462,8 @@ void setup() {
   delay(200);
   Serial.printf("\nAuselia controller %s, relays %s\n", kFirmware, relays_ok ? "off" : "NOT ANSWERING");
 
-  static const int relay_map[rig::kPlants + rig::kTimers] = RELAY_MAP;
-  if (!rig::setRelayMap(relay_map)) Serial.println("RELAY_MAP in site_config.h is invalid: using the default plan");
+  static const int relay_map[rig::kPlants + rig::kTimers] = {RELAY_P1, RELAY_P2, RELAY_P3, RELAY_P4, RELAY_P5, RELAY_EM, RELAY_L40};
+  if (!rig::setRelayMap(relay_map)) Serial.println("relay channels in site_config.h are not one-to-one: using the default plan");
 
   snprintf(boot_id, sizeof boot_id, "%08lx", (unsigned long)esp_random());
   prefs.begin("rig", false);

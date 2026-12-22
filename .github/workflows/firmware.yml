@@ -26,5 +26,5 @@ jobs:
           key: pio-${{ hashFiles('firmware/platformio.ini') }}
       - run: pip install platformio
       - run: pio test -e native
-      - run: cp include/site_config.example.h include/site_config.h
+      - run: cp include/secrets.example.h include/secrets.h
       - run: pio run -e controller

@@ -81,7 +81,12 @@ void begin() {
   ETH.begin(ETH_PHY_W5500, 1, board::kEthCs, board::kEthInt, board::kEthRst, SPI2_HOST, board::kEthSclk, board::kEthMiso,
             board::kEthMosi);
 #ifdef STATIC_IP
-  ETH.config(IPAddress(STATIC_IP), IPAddress(STATIC_GATEWAY), IPAddress(STATIC_SUBNET), IPAddress(STATIC_DNS));
+  IPAddress ip, gateway, subnet, dns;
+  ip.fromString(STATIC_IP);
+  gateway.fromString(STATIC_GATEWAY);
+  subnet.fromString(STATIC_SUBNET);
+  dns.fromString(STATIC_DNS);
+  ETH.config(ip, gateway, subnet, dns);
 #endif
 
 #ifdef WIFI_SSID
