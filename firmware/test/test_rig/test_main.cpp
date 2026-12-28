@@ -1,4 +1,5 @@
-// Unit tests of the watering logic, the settings parser, the scale filter and the date conversion.
+// Unit tests of the watering logic, the settings parser, the scale filter, the date conversion,
+// the sample row and the record ring.
 // Author: Nicolás Villegas Castillo - Universidad de los Andes
 // usage: make fw-test
 #include <unity.h>
@@ -8,6 +9,8 @@
 
 #include "civil_time.h"
 #include "controller.h"
+#include "record_ring.h"
+#include "sample_row.h"
 #include "scale.h"
 #include "settings.h"
 
@@ -378,6 +381,64 @@ void test_scale_filter() {
   TEST_ASSERT_FLOAT_WITHIN(0.01, 1785.0, toGrams(456.9f, 406.9f, 35.7f));
 }
 
+// The row must match the bridge's flatten() in server/bridge/auselia_bridge/columns.py.
+// The expected row is that function's output for the same message.
+static void test_sample_row_matches_bridge() {
+  const char* msg =
+      R"({"ts":"2026-12-28T18:07:00Z","scales":{"jug":{"ok":true,"raw":1256.67,"weight_g":21992.9,"stable":true},)"
+      R"("p2":{"ok":true,"raw":515.99,"weight_g":3687.1,"stable":false},"p3":{"ok":false}},)"
+      R"("soil":{"p2":{"ok":true,"moisture_pct":41.2,"t_c":19,"ec_us_cm":194},"p3":{"ok":false}},)"
+      R"("air":{"ok":true,"t_c":21.6,"rh_pct":46.1},"relays":{"p1":false,"p2":true,"em":false},"lockouts":["p2","p3"]})";
+  const char* expected =
+      R"({"data":{"air_rh_pct":46.1,"air_t_c":21.6,"air_vpd_kpa":1.391,"jug_raw":1256.67,"jug_weight_g":21992.9,)"
+      R"("lockouts":"p2;p3","p2_raw":515.99,"p2_soil_ec_us_cm":194,"p2_soil_moisture_pct":41.2,"p2_soil_t_c":19,)"
+      R"("p2_stable":false,"p2_weight_g":3687.1,"p3_raw":null,"p3_soil_ec_us_cm":null,"p3_soil_moisture_pct":null,)"
+      R"("p3_soil_t_c":null,"p3_stable":null,"p3_weight_g":null,"relay_em":false,"relay_p1":false,"relay_p2":true},)"
+      R"("ts":"2026-12-28T18:07:00Z"})";
+  JsonDocument in, out, want;
+  TEST_ASSERT_FALSE(deserializeJson(in, msg));
+  TEST_ASSERT_FALSE(deserializeJson(want, expected));
+  sampleRow(in.as<JsonVariantConst>(), out.to<JsonObject>());
+  TEST_ASSERT_EQUAL_STRING(want["ts"], out["ts"]);
+  JsonObjectConst got = out["data"].as<JsonObjectConst>();
+  TEST_ASSERT_EQUAL(want["data"].size(), got.size());
+  for (JsonPairConst kv : want["data"].as<JsonObjectConst>()) {
+    std::string a, b;
+    serializeJson(kv.value(), a);
+    serializeJson(got[kv.key()], b);
+    TEST_ASSERT_EQUAL_STRING_MESSAGE(a.c_str(), b.c_str(), kv.key().c_str());
+  }
+}
+
+static void test_record_ring() {
+  uint8_t buf[64];
+  RecordRing r(buf, sizeof buf);
+  uint64_t first;
+  TEST_ASSERT_FALSE(r.push(std::string(61, 'x')));  // bigger than the ring with its 4-byte length
+  for (int i = 0; i < 5; i++) TEST_ASSERT_TRUE(r.push("rec" + std::to_string(i)));  // 8 bytes each
+  auto b = r.peek(3, 1000, first);
+  TEST_ASSERT_EQUAL(3, b.size());
+  TEST_ASSERT_EQUAL_STRING("rec0", b[0].c_str());
+  TEST_ASSERT_EQUAL(0, first);
+  // Full: 5 more push out the 2 oldest (8 records of 8 bytes fit in 64).
+  for (int i = 5; i < 10; i++) r.push("rec" + std::to_string(i));
+  TEST_ASSERT_EQUAL(8, r.count());
+  TEST_ASSERT_EQUAL(2, r.dropped());
+  // The ack of the 3 sent before covers the 2 already dropped, and removes rec2.
+  r.ack(first, b.size());
+  b = r.peek(100, 1000, first);
+  TEST_ASSERT_EQUAL(7, b.size());
+  TEST_ASSERT_EQUAL(3, first);
+  TEST_ASSERT_EQUAL_STRING("rec3", b[0].c_str());
+  TEST_ASSERT_EQUAL_STRING("rec9", b[6].c_str());
+  // The byte limit still lets one record through.
+  TEST_ASSERT_EQUAL(1, r.peek(100, 1, first).size());
+  TEST_ASSERT_EQUAL(2, r.peek(100, 8, first).size());
+  r.ack(first, 7);
+  TEST_ASSERT_EQUAL(0, r.count());
+  TEST_ASSERT_EQUAL(0, r.bytes());
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_settings_parse);
@@ -401,5 +462,7 @@ int main(int, char**) {
   RUN_TEST(test_timed_plants_and_groups_in_turn);
   RUN_TEST(test_timed_plant_blocked_by_jug_low);
   RUN_TEST(test_scale_filter);
+  RUN_TEST(test_sample_row_matches_bridge);
+  RUN_TEST(test_record_ring);
   return UNITY_END();
 }
