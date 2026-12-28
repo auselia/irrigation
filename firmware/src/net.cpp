@@ -37,7 +37,7 @@ void onNet(arduino_event_id_t event) {
     case ARDUINO_EVENT_ETH_STOP: eth_up = false; break;
     case ARDUINO_EVENT_WIFI_STA_GOT_IP:
       wifi_up = true;
-      // Internet traffic (the second NTP server) goes over Wi-Fi. The lab switch is a directly
+      // Internet traffic (the uplink, the second NTP server) goes over Wi-Fi. The lab switch is a directly
       // connected subnet, so the broker stays on Ethernet.
       Network.setDefaultInterface(WiFi.STA);
       break;
@@ -83,12 +83,13 @@ void begin() {
   ETH.begin(ETH_PHY_W5500, 1, board::kEthCs, board::kEthInt, board::kEthRst, SPI2_HOST, board::kEthSclk, board::kEthMiso,
             board::kEthMosi);
 #ifdef STATIC_IP
-  IPAddress ip, gateway, subnet, dns;
+  IPAddress ip, gateway, subnet;
   ip.fromString(STATIC_IP);
   gateway.fromString(STATIC_GATEWAY);
   subnet.fromString(STATIC_SUBNET);
-  dns.fromString(STATIC_DNS);
-  ETH.config(ip, gateway, subnet, dns);
+  // No DNS server on Ethernet: the lab switch needs no names. Wi-Fi's DHCP gives the DNS server,
+  // so the uplink and the second NTP server can find their hosts.
+  ETH.config(ip, gateway, subnet);
 #endif
 
 #ifdef WIFI_SSID

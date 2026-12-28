@@ -14,6 +14,7 @@
 #include "rtc.h"
 #include "sensors.h"
 #include "site_config.h"
+#include "uplink.h"
 
 using app::ctl;
 using app::nowMs;
@@ -55,6 +56,7 @@ void setup() {
   ctl.hardwareFault(!relays_ok, nowMs());
 
   net::begin();
+  uplink::begin();
   sensors::begin();
   sensors::printCalibration();
 
@@ -94,6 +96,7 @@ void loop() {
     save = true;
   }
   net::poll(messages::handle);
+  uplink::poll(messages::handle);
 
   // Telemetry once a minute, on the minute when the clock is set.
   static int64_t last_minute = -1;

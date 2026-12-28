@@ -11,6 +11,7 @@
 #include "net.h"
 #include "relays.h"
 #include "sensors.h"
+#include "uplink.h"
 
 namespace console {
 namespace {
@@ -57,6 +58,7 @@ void run(const std::string& line) {
     Serial.printf("eth %d mqtt %d ip %s ntp %d relays 0x%02x ok %d settings v%d\n", net::ethUp(), net::mqttUp(),
                   net::ip().c_str(), net::ntpSyncedRecently(), relays::state(), relays::ok(), (int)app::applied_version);
     Serial.printf("wifi %d ip %s rssi %d dBm\n", net::wifiUp(), net::wifiIp().c_str(), net::wifiRssi());
+    Serial.println(uplink::report().c_str());
   } else if (line == "watch") {
     watching = !watching;
     Serial.println(watching ? "watching the scales every second; press Enter to stop" : "stopped");

@@ -1,4 +1,5 @@
-// Lab PC bridge sync. See docs/CONTRACT.md section 3. The bridge calls this every ~10 s.
+// Lab PC bridge sync. See docs/CONTRACT.md section 3. The bridge calls this every ~10 s, and the
+// controller itself calls it over Wi-Fi once a minute (its key is kind 'controller').
 //
 // Auth: apikey header = project publishable key (platform gate, public by design),
 // x-bridge-key = the rig's own secret, stored only as a SHA-256 hash in bridge_keys.
@@ -14,7 +15,7 @@ const MAX_BODY = 1_000_000;
 const MAX_ITEMS = 500;
 const MAX_KEY_LENGTH = 200;
 const COMMAND_MAX_AGE_S = 120;
-const DONE = new Set(["done", "failed"]);
+const DIRECT_FRESH_MS = 180_000;
 
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : null);
@@ -28,6 +29,19 @@ const iso = (v: unknown): string | null => {
 };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+// Both callers report the same controller, so keep the newest status. The lab PC can hold an old
+// one. The broker's will ({"online": false}, no time) only counts if the controller has not
+// called in over Wi-Fi lately.
+function newerStatus(next: Obj, cur: Obj | null, direct: boolean, nowMs: number): boolean {
+  const t = iso(next.ts);
+  if (!t) {
+    const seen = Date.parse(String(cur?.direct_seen_at ?? ""));
+    return direct || Number.isNaN(seen) || nowMs - seen > DIRECT_FRESH_MS;
+  }
+  const before = Date.parse(String(obj(cur?.status)?.ts ?? ""));
+  return Number.isNaN(before) || Date.parse(t) >= before;
+}
 
 async function sha256Hex(input: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
@@ -73,8 +87,9 @@ export default {
     const key = req.headers.get("x-bridge-key");
     if (!key || key.length < 32 || key.length > MAX_KEY_LENGTH) return json({ error: "unauthorized" }, 401);
     const db = ctx.supabaseAdmin;
-    const { data: found } = await db.from("bridge_keys").select("id").eq("key_hash", await sha256Hex(key)).maybeSingle();
+    const { data: found } = await db.from("bridge_keys").select("id, kind").eq("key_hash", await sha256Hex(key)).maybeSingle();
     if (!found) return json({ error: "unauthorized" }, 401);
+    const direct = found.kind === "controller";
 
     if (Number(req.headers.get("content-length") ?? "0") > MAX_BODY) return json({ error: "body too large" }, 413);
     const raw = await req.text();
@@ -106,12 +121,19 @@ export default {
       }
     }
 
-    // 2. Controller status and applied settings version.
+    // 2. Controller status and applied settings version. The newest of the two callers wins.
     const status = obj(body.status);
     const applied = obj(body.applied);
-    const patch: Obj = { bridge_seen_at: now, updated_at: now };
-    if (status && JSON.stringify(status).length <= 5000) patch.status = status;
-    if (applied && JSON.stringify(applied).length <= 5000) patch.applied = applied;
+    const { data: cur } = await db.from("controller_status")
+      .select("status, applied, direct_seen_at").eq("id", 1).maybeSingle();
+    const patch: Obj = { updated_at: now, [direct ? "direct_seen_at" : "bridge_seen_at"]: now };
+    if (status && JSON.stringify(status).length <= 5000 && newerStatus(status, cur, direct, Date.now())) {
+      patch.status = status;
+    }
+    if (applied && JSON.stringify(applied).length <= 5000 &&
+        Number(applied.version ?? 0) >= Number(obj(cur?.applied)?.version ?? 0)) {
+      patch.applied = applied;
+    }
     await db.from("controller_status").update(patch).eq("id", 1);
 
     // 3. Command results. Only commands that were handed out can finish.

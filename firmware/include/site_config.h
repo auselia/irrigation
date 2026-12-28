@@ -10,13 +10,15 @@
 #define STATIC_IP "192.168.1.50"
 #define STATIC_GATEWAY "0.0.0.0"
 #define STATIC_SUBNET "255.255.255.0"
-#define STATIC_DNS "192.168.1.126"
 #define WIFI_SSID "wifi-campus"
 
 // MQTT broker on the lab PC (microelectronica-win).
 #define MQTT_URI "mqtt://192.168.1.126:1883"
 #define MQTT_USER "controller"
 #define MQTT_PREFIX "auselia/rig1/"
+
+// The website (Supabase project auselia-irrigation). The Wi-Fi uplink calls its bridge-sync function.
+#define SUPABASE_URL "https://ufyhqqkstlzpwzndnkyx.supabase.co"
 
 // Time. The lab PC is the NTP server for the switch, and the AE system uses the same source.
 // Watering times are local. Everything logged is UTC.
