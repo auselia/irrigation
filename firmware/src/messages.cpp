@@ -13,6 +13,7 @@
 #include "relays.h"
 #include "sensors.h"
 #include "settings.h"
+#include "uplink.h"
 
 namespace messages {
 namespace {
@@ -25,6 +26,12 @@ void onSettings(const std::string& payload) {
   std::vector<std::string> errors;
   JsonDocument reply;
   if (rig::parseSettings(payload.data(), payload.size(), s, errors)) {
+    // Settings come by two paths, MQTT and the Wi-Fi uplink. The broker can still hold an older
+    // retained version after the uplink delivered a newer one. Never go back to it.
+    if (s.version < app::applied_version) {
+      Serial.printf("settings v%d ignored: v%d is newer\n", (int)s.version, (int)app::applied_version);
+      return;
+    }
     if (s.version != app::applied_version) {
       app::ctl.apply(s, app::nowMs());
       app::applied_version = s.version;
@@ -54,6 +61,7 @@ void onSettings(const std::string& payload) {
   std::string out;
   serializeJson(reply, out);
   net::publish("config/applied", out, true);
+  uplink::applied(out);
 }
 
 void onCommand(const std::string& payload) {
@@ -74,6 +82,7 @@ void onCommand(const std::string& payload) {
   std::string out;
   serializeJson(res, out);
   net::publish("cmd/result", out);
+  uplink::result(out);
 }
 
 }  // namespace
@@ -91,6 +100,7 @@ void event(const std::string& kind, const std::string& target, const std::string
   std::string out;
   serializeJson(d, out);
   net::publish("event", out);
+  uplink::event(out);
   Serial.printf("event %s %s %s\n", kind.c_str(), target.c_str(), data.c_str());
 }
 
@@ -115,9 +125,11 @@ void status() {
   d["relays_ok"] = relays::ok();
   d["wifi_ip"] = net::wifiIp();
   d["wifi_rssi"] = net::wifiRssi();
+  d["uplink_ok"] = uplink::up();
   std::string out;
   serializeJson(d, out);
   net::publish("status", out, true);
+  uplink::status(out);
 }
 
 void telemetry(time_t ts) {
@@ -133,6 +145,7 @@ void telemetry(time_t ts) {
   std::string out;
   serializeJson(d, out);
   net::publish("telemetry", out);
+  uplink::telemetry(out);
 }
 
 void handle(const std::string& topic, const std::string& payload) {

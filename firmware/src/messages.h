@@ -1,4 +1,5 @@
-// The MQTT messages of docs/CONTRACT.md: events, status and telemetry out, settings and commands in.
+// The messages of docs/CONTRACT.md: events, status and telemetry out, settings and commands in.
+// Each goes out on MQTT and also to the Wi-Fi uplink.
 // Author: Nicolás Villegas Castillo - Universidad de los Andes
 #pragma once
 #include <ctime>
