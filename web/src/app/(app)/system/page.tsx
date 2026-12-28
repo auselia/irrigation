@@ -41,6 +41,10 @@ export default async function SystemPage() {
           <p className="text-sm">{agoText(t, h.bridgeAge)}</p>
           <p className="mt-2 text-xs text-ink2">{t.offlineHelp}</p>
         </Card>
+        <Card title={<span className="flex items-center gap-2"><Dot tone={h.uplink} />{t.wifiUplink}</span>}>
+          <p className="text-sm">{agoText(t, h.uplinkAge)}</p>
+          <p className="mt-2 text-xs text-ink2">{t.uplinkHelp}</p>
+        </Card>
       </div>
 
       <Card title={t.events} className="mt-4">

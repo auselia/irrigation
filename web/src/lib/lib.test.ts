@@ -78,6 +78,9 @@ describe("rig", () => {
     const row = { status: { online: true, ts: "2026-11-29T13:59:40Z" }, applied: {}, bridge_seen_at: "2026-11-29T13:59:55Z" };
     expect(systemHealth(row, "2026-11-29T13:59:00Z", now)).toMatchObject({ bridge: "ok", controller: "ok", data: "ok" });
     expect(systemHealth({ ...row, bridge_seen_at: "2026-11-29T13:50:00Z" }, null, now)).toMatchObject({ bridge: "down", data: "down" });
+    // The Wi-Fi uplink is its own line: down when it never called, ok within 3 minutes.
+    expect(systemHealth(row, null, now)).toMatchObject({ uplink: "down" });
+    expect(systemHealth({ ...row, direct_seen_at: "2026-11-29T13:58:00Z" }, null, now)).toMatchObject({ uplink: "ok" });
   });
   it("alarms clear only when the matching alarm_clear is later", () => {
     const events = [

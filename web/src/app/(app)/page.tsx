@@ -54,9 +54,12 @@ export default async function OverviewPage() {
             text={health.controller === "ok" ? t.online : `${t.offline} · ${agoText(t, health.ctrlAge)}`} />
           <HealthItem label={t.labPc} health={health.bridge === "ok" ? "ok" : "down"}
             text={health.bridge === "ok" ? t.online : `${t.offline} · ${agoText(t, health.bridgeAge)}`} />
+          <HealthItem label={t.wifiUplink} health={health.uplink}
+            text={health.uplink === "ok" ? t.online : `${t.offline} · ${agoText(t, health.uplinkAge)}`} />
           <HealthItem label={t.data} health={health.data === "ok" ? "ok" : "down"} text={agoText(t, health.sampleAge)} />
         </div>
-        {(health.controller !== "ok" || health.bridge !== "ok") && <p className="mt-3 text-xs text-ink2">{t.offlineHelp}</p>}
+        {(health.controller !== "ok" || health.data !== "ok") && <p className="mt-3 text-xs text-ink2">{t.offlineHelp}</p>}
+        {health.bridge !== "ok" && health.uplink === "ok" && <p className="mt-3 text-xs text-ink2">{t.uplinkHelp}</p>}
       </Card>
 
       {alarms.length > 0 && (

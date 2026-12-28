@@ -4,11 +4,18 @@ import type { Settings } from "./config";
 import { ago } from "./time";
 
 export type EventRow = { boot_id: string; seq: number; ts: string; kind: string; target: string; data: Record<string, unknown> };
-export type StatusRow = { status: Record<string, unknown>; applied: Record<string, unknown>; bridge_seen_at: string | null };
+export type StatusRow = {
+  status: Record<string, unknown>;
+  applied: Record<string, unknown>;
+  bridge_seen_at: string | null;
+  direct_seen_at?: string | null;  // the controller's own calls over Wi-Fi
+};
 
 export const CONTROLLER_OFFLINE_S = 90;
 export const BRIDGE_OFFLINE_S = 60;
 export const SAMPLE_STALE_S = 180;
+// The controller calls in over Wi-Fi once a minute, and backs off to 5 minutes on errors.
+export const UPLINK_OFFLINE_S = 180;
 
 export type Health = "ok" | "warn" | "down";
 
@@ -16,11 +23,13 @@ export function systemHealth(row: StatusRow | null, lastSampleTs: string | null,
   const bridgeAge = ago(row?.bridge_seen_at, now);
   const ctrlAge = ago(typeof row?.status?.ts === "string" ? row.status.ts : null, now);
   const sampleAge = ago(lastSampleTs, now);
+  const uplinkAge = ago(row?.direct_seen_at, now);
   const bridge: Health = bridgeAge === null || bridgeAge > BRIDGE_OFFLINE_S ? "down" : "ok";
   const controller: Health =
     row?.status?.online === false || ctrlAge === null || ctrlAge > CONTROLLER_OFFLINE_S ? "down" : "ok";
   const data: Health = sampleAge === null || sampleAge > SAMPLE_STALE_S ? "down" : "ok";
-  return { bridge, bridgeAge, controller, ctrlAge, data, sampleAge, ntp: row?.status?.ntp_synced !== false };
+  const uplink: Health = uplinkAge === null || uplinkAge > UPLINK_OFFLINE_S ? "down" : "ok";
+  return { bridge, bridgeAge, uplink, uplinkAge, controller, ctrlAge, data, sampleAge, ntp: row?.status?.ntp_synced !== false };
 }
 
 // Alarms the controller keeps through a reboot until someone resets them. Every other alarm

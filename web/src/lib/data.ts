@@ -23,7 +23,7 @@ export async function latestSample(db: SupabaseClient): Promise<{ ts: string; da
 }
 
 export async function controllerStatus(db: SupabaseClient): Promise<StatusRow | null> {
-  const { data } = await db.from("controller_status").select("status, applied, bridge_seen_at").eq("id", 1).maybeSingle();
+  const { data } = await db.from("controller_status").select("status, applied, bridge_seen_at, direct_seen_at").eq("id", 1).maybeSingle();
   return (data as StatusRow | null) ?? null;
 }
 

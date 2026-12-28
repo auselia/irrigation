@@ -21,6 +21,7 @@ const es = {
 
   controller: "Controlador",
   labPc: "PC del laboratorio",
+  wifiUplink: "Wi-Fi directo",
   data: "Datos",
   online: "En línea",
   offline: "Sin conexión",
@@ -31,6 +32,7 @@ const es = {
   agoDays: "hace {n} d",
   never: "nunca",
   offlineHelp: "El controlador sigue regando solo con sus últimos ajustes. Aquí solo dejas de ver datos nuevos.",
+  uplinkHelp: "Los datos llegan directo del controlador por Wi-Fi. Mientras el PC esté apagado, sus archivos CSV no tienen esas horas.",
 
   alarms: "Alarmas",
   resetAlarm: "Reiniciar",
@@ -253,6 +255,7 @@ const en: Strings = {
 
   controller: "Controller",
   labPc: "Lab PC",
+  wifiUplink: "Wi-Fi uplink",
   data: "Data",
   online: "Online",
   offline: "Offline",
@@ -263,6 +266,7 @@ const en: Strings = {
   agoDays: "{n} d ago",
   never: "never",
   offlineHelp: "The controller keeps watering on its own with its last settings. You just stop seeing new data here.",
+  uplinkHelp: "Data comes straight from the controller over Wi-Fi. While the PC is off, its CSV files miss those hours.",
 
   alarms: "Alarms",
   resetAlarm: "Reset",
