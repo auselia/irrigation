@@ -238,13 +238,23 @@ Uploads are idempotent (samples keyed by `ts`, events by `boot_id`+`seq`), so th
 re-sends whatever it has not had acknowledged. After an outage it backfills from SQLite, oldest
 first, 500 at a time.
 
+**Wi-Fi uplink.** The controller also calls `bridge-sync` itself, over the campus Wi-Fi, once a
+minute, with its own key (`bridge_keys.kind = 'controller'`). It sends the same samples (rows
+made like the bridge's, `firmware/lib/rig/sample_row.cpp`), events, status, applied version and
+command results, and keeps up to about 24 h unsent in PSRAM. So the website keeps its data when
+the lab PC is off. The PC's CSV files still miss those hours. Its calls set `direct_seen_at`,
+not `bridge_seen_at`. With two callers, the function keeps the newest status (by `ts`) and the
+highest applied version. Settings and commands can come back to either caller: each command
+goes to one caller only, and the controller applies a settings version only if it is newer than
+the one it runs.
+
 ## 4. Supabase tables (summary)
 
 | Table | Written by | Notes |
 |---|---|---|
-| `samples (ts pk, data jsonb)` | bridge | one row per minute, ~525k/year |
-| `events (boot_id, seq, ts, kind, target, data)` | bridge | |
-| `controller_status` (one row) | bridge | latest `status` + `applied` |
+| `samples (ts pk, data jsonb)` | bridge, controller (Wi-Fi) | one row per minute, ~525k/year |
+| `events (boot_id, seq, ts, kind, target, data)` | bridge, controller (Wi-Fi) | |
+| `controller_status` (one row) | bridge, controller (Wi-Fi) | latest `status` + `applied`, `bridge_seen_at`, `direct_seen_at` |
 | `config_versions (version, config, created_by, note)` | website | latest row = desired settings |
 | `commands (id, kind, payload, status, created_by, ...)` | website, then bridge | pending → sent → done / failed / expired |
 | `people (email, role)` | admin | allowlist: `admin`, `operator`, `viewer` |
